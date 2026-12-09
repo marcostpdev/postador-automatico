@@ -1,6 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { upload } from "@vercel/blob/client";
 import { api } from "@/components/api";
+import {
+  combineMediaUrls,
+  countMedia,
+  validateUploadBatch,
+  MAX_MEDIA_PER_POST,
+  MAX_FILE_MB,
+} from "@/lib/media";
+
+type UploadedMedia = { url: string; name: string; kind: "image" | "video" };
 
 export default function Agendar() {
   const [pages, setPages] = useState<any[]>([]);
@@ -9,6 +19,11 @@ export default function Agendar() {
   const [message, setMessage] = useState("");
   const [link, setLink] = useState("");
   const [media, setMedia] = useState("");
+  const [uploads, setUploads] = useState<UploadedMedia[]>([]);
+  const [blobOn, setBlobOn] = useState<boolean | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [mediaMsg, setMediaMsg] = useState<any>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [postType, setPostType] = useState("feed");
   const [when, setWhen] = useState("");
   const [useGrid, setUseGrid] = useState(false);
@@ -26,16 +41,49 @@ export default function Agendar() {
   useEffect(() => {
     api("/api/accounts").then((d) => setPages(d.pages || []));
     api("/api/groups").then((d) => setGroups(d.groups || []));
+    api("/api/media").then((d) => setBlobOn(!!d.blobEnabled)).catch(() => setBlobOn(false));
   }, []);
 
   function toggle(id: number) { setSel((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]); }
   function pickGroup(g: any) { setSel(g.pageIds || []); }
 
+  const totalMedia = countMedia(uploads.length, media);
+
+  async function onPickFiles(list: FileList | null) {
+    if (fileRef.current) fileRef.current.value = "";
+    if (!list || !list.length) return;
+    const files = Array.from(list);
+    setMediaMsg(null);
+    const err = validateUploadBatch(
+      files.map((f) => ({ name: f.name, size: f.size, type: f.type })),
+      totalMedia
+    );
+    if (err) { setMediaMsg({ tipo: "erro", texto: err }); return; }
+    setUploading(true);
+    try {
+      const novos: UploadedMedia[] = [];
+      for (const f of files) {
+        const blob = await upload(`posts/${f.name}`, f, {
+          access: "public",
+          handleUploadUrl: "/api/media/upload",
+        });
+        novos.push({ url: blob.url, name: f.name, kind: f.type.startsWith("video/") ? "video" : "image" });
+      }
+      setUploads((u) => [...u, ...novos]);
+      setMediaMsg({ tipo: "ok", texto: `${novos.length} arquivo(s) enviado(s). Eles já entram neste post.` });
+    } catch (e: any) {
+      setMediaMsg({ tipo: "erro", texto: e?.message || "Não foi possível enviar o arquivo. Tente novamente." });
+    }
+    setUploading(false);
+  }
+
+  function removeUpload(url: string) { setUploads((u) => u.filter((x) => x.url !== url)); }
+
   async function submit() {
     setBusy(true); setMsg(null);
     const r = await api("/api/posts", { method: "POST", body: JSON.stringify({
       pageIds: sel, message, link: link || undefined,
-      mediaUrls: media.split("\n").map((s) => s.trim()).filter(Boolean),
+      mediaUrls: combineMediaUrls(uploads.map((u) => u.url), media),
       postType, scheduledAt: useGrid ? undefined : when, useGrid, gridCount,
       firstComment: firstComment || undefined, firstCommentImage: firstCommentImage || undefined,
       secondComment: secondComment || undefined, secondCommentDelayMinutes: secondComment ? secondDelay : undefined,
@@ -71,8 +119,52 @@ export default function Agendar() {
         <textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} />
         <label>Link (opcional)</label>
         <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" />
-        <label>Mídias — uma URL por linha (1 a 10, foto ou vídeo)</label>
+        <label>Mídias — da galeria do celular ou por link (1 a {MAX_MEDIA_PER_POST}, foto ou vídeo)</label>
+        {blobOn === false ? (
+          <div className="alert aviso" style={{ marginTop: 4 }}>
+            Envio da galeria ainda não ativado — falta conectar o armazenamento de arquivos na Vercel.
+            Por enquanto, cole os links das mídias no campo abaixo.
+          </div>
+        ) : (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              style={{ display: "none" }}
+              onChange={(e) => onPickFiles(e.target.files)}
+            />
+            <button
+              type="button"
+              className="uploadbtn"
+              disabled={uploading || blobOn === null}
+              onClick={() => fileRef.current?.click()}
+            >
+              {uploading ? "Enviando arquivos…" : "Escolher da galeria do celular"}
+            </button>
+            <p className="sub" style={{ margin: "0 0 6px" }}>
+              Fotos e vídeos do seu aparelho, até {MAX_FILE_MB} MB por arquivo. Dá para misturar com os links abaixo.
+            </p>
+          </>
+        )}
+        {mediaMsg && <div className={`alert ${mediaMsg.tipo}`}>{mediaMsg.texto}</div>}
+        {uploads.length > 0 && (
+          <div className="mediagrid">
+            {uploads.map((u) => (
+              <div key={u.url} className="mediathumb">
+                {u.kind === "video"
+                  ? <video src={u.url} muted playsInline preload="metadata" />
+                  : <img src={u.url} alt={u.name} />}
+                <button type="button" className="mremove" title="Remover" onClick={() => removeUpload(u.url)}>×</button>
+                <div className="mname">{u.name}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        <label>Links de mídia — uma URL por linha</label>
         <textarea rows={3} value={media} onChange={(e) => setMedia(e.target.value)} placeholder={"https://…/foto1.jpg\nhttps://…/foto2.jpg"} />
+        <p className="sub" style={{ margin: 0 }}>{totalMedia} de {MAX_MEDIA_PER_POST} mídias neste post.</p>
       </div>
       <div className="card">
         <h2>3 · Horário</h2>
@@ -102,7 +194,7 @@ export default function Agendar() {
         </div>
         <label className="check"><input type="checkbox" checked={deleteAfterRepeat} onChange={(e) => setDeleteAfterRepeat(e.target.checked)} /> Excluir o post anterior do Facebook ao repetir</label>
       </div>
-      <button className="btn" disabled={busy || !sel.length} onClick={submit}>{busy ? "Agendando…" : "Agendar post"}</button>
+      <button className="btn" disabled={busy || uploading || !sel.length} onClick={submit}>{busy ? "Agendando…" : "Agendar post"}</button>
     </div>
   );
 }

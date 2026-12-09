@@ -18,10 +18,11 @@ seu e o código no seu GitHub.
   a mensagem aparece em português ao lado do botão e **o token colado não é
   apagado**.
 - **Agendar Post** — único ou em lote (várias Páginas × vários horários),
-  Feed/Reels/Story, link, 1–10 mídias por URL, **grade de horários**,
-  **primeiro comentário** (com imagem opcional), **segundo comentário** em
-  outro horário, **repetir post** com intervalo e opção de **excluir o post
-  anterior ao repetir**.
+  Feed/Reels/Story, link, 1–10 mídias **da galeria do celular ou por URL**
+  (misturáveis no mesmo post), **grade de horários**, **primeiro
+  comentário** (com imagem opcional), **segundo comentário** em outro
+  horário, **repetir post** com intervalo e opção de **excluir o post
+  anterior ao repetir**. Ver a seção “Arquivos da galeria (Vercel Blob)”.
 - **Fila de Posts** — agendados/publicados/falhas, reagendar, apagar um ou
   em massa.
 - **Calendário** mensal dos posts.
@@ -49,6 +50,7 @@ seu e o código no seu GitHub.
 |---|---|
 | App | **Next.js (App Router) + TypeScript** — páginas do painel + rotas de API no mesmo projeto |
 | Banco | **Postgres** via `DATABASE_URL` (Neon, oferecido na Vercel em Storage/Marketplace) |
+| Arquivos | **Vercel Blob** via `BLOB_READ_WRITE_TOKEN` — fotos/vídeos enviados da galeria do celular (upload direto do navegador, sem passar pela função serverless) |
 | ORM | **Drizzle** (schema em `lib/schema.ts`, migração em `drizzle/`) |
 | Robô | Rota `GET`/`POST /api/cron` protegida por `CRON_SECRET`, chamada a cada 5 min por um **agendador externo gratuito** (cron-job.org); o `vercel.json` mantém só um cron diário de reserva (limite do plano Hobby) |
 | Meta | Graph API `v21.0`, só no servidor (`lib/meta.ts`) |
@@ -66,6 +68,7 @@ Pré-requisitos: Node 20+ e um Postgres (local ou um Neon gratuito).
 ```bash
 npm install
 cp .env.example .env.local   # preencha DATABASE_URL, PAINEL_SENHA, CRON_SECRET
+                             # (BLOB_READ_WRITE_TOKEN é opcional: só para a galeria)
 npm run db:push              # cria as tabelas (ou use o botão no painel)
 npm run dev                  # http://localhost:3000
 ```
@@ -107,6 +110,9 @@ npm run build
 5. **Agendador externo (robô a cada 5 minutos).** Siga a seção
    “Robô automático” logo abaixo — sem esse cadastro, o robô só roda pelo
    botão manual ou 1 vez por dia.
+6. **Armazenamento de arquivos (opcional, para a galeria).** Siga a seção
+   “Arquivos da galeria (Vercel Blob)” — sem ele, o painel funciona
+   normalmente, só que as mídias dos posts são apenas por link.
 
 ## Robô automático (agendador externo gratuito)
 
@@ -146,6 +152,38 @@ atualize a URL no cron-job.org.
 hora, sem agendador; e no plano **Pro** da Vercel dá para voltar o cron de
 5 em 5 minutos no `vercel.json` e dispensar o serviço externo.
 
+## Arquivos da galeria (Vercel Blob)
+
+No **Agendar Post**, além de colar links de mídia, dá para tocar em
+**“Escolher da galeria do celular”** e enviar fotos e vídeos direto do
+aparelho — com prévia em miniaturas, botão de remover cada item e mistura
+livre com os links colados, até **10 mídias por post** no total.
+
+**Como o upload funciona:** o arquivo **não passa pela função serverless**
+(que tem limite de ~4,5 MB por requisição). O navegador pede um token de
+curta duração à rota `POST /api/media/upload` (que só responde para quem
+está logado no painel) e sobe o arquivo **direto para o Vercel Blob**
+usando `@vercel/blob/client`. O limite por arquivo é **60 MB** (validado
+no navegador e reforçado no token). Ao final, o post guarda a **URL
+pública** do arquivo no Blob, igualzinho a uma mídia por link — e o robô
+publica do mesmo jeito: a Graph API busca a URL pública para fotos e
+recebe a URL como `file_url` para vídeos.
+
+**Como ativar (uma vez, na Vercel):**
+
+1. Abra o projeto **postador-automatico** na Vercel → aba **Storage**.
+2. **Create → Blob** → crie o armazenamento (ex.: nome `postador-midia`) e
+   **vincule (Connect) ao projeto** postador-automatico.
+3. A Vercel injeta automaticamente a variável **`BLOB_READ_WRITE_TOKEN`**
+   no projeto. Faça um **novo deploy** (ou aguarde o próximo) para o app
+   enxergar a variável.
+4. Pronto: no Agendar Post, o botão da galeria fica ativo. A tela consulta
+   `GET /api/media` para saber se o armazenamento está conectado.
+
+**Sem o Blob conectado**, a área de upload mostra o aviso “envio da
+galeria ainda não ativado — falta conectar o armazenamento de arquivos na
+Vercel” e o campo de links de mídia continua funcionando normalmente.
+
 ## Conectando o app da Meta (resumo)
 
 O painel tem o guia completo em **Guia da API Meta**. Em resumo:
@@ -163,9 +201,11 @@ pages_read_user_content` → colar o token em Contas Conectadas.
   como “agendados” e saem na próxima execução (externa, manual ou na reserva
   diária da Vercel).
 - **Upload de mídia:** funções serverless têm limite de tamanho de requisição
-  (~4,5 MB) e disco temporário. Por isso o painel trabalha com **URLs de
-  mídia** (hospede a foto/vídeo em algum lugar público e cole o link) em vez
-  de upload direto de arquivos grandes.
+  (~4,5 MB). Por isso o envio da galeria **não** passa pela função: o
+  navegador sobe o arquivo direto para o **Vercel Blob** (limite de
+  **60 MB por arquivo**) e o post guarda a URL pública resultante. Mídias
+  por link continuam funcionando, com ou sem o Blob conectado. Detalhes na
+  seção “Arquivos da galeria (Vercel Blob)”.
 - **Reels/Story:** a API da Meta tem fluxos próprios e restrições (ex.:
   Reels exige processamento assíncrono do vídeo; Story de Página tem suporte
   limitado). O robô tenta publicar no melhor esforço e registra o erro exato
@@ -184,9 +224,9 @@ pages_read_user_content` → colar o token em Contas Conectadas.
 ## Estrutura
 
 ```
-app/            páginas do painel e rotas de API (inclui /api/cron e /s/[code])
-components/     casca do painel (menu) e utilidades do cliente
-lib/            schema do banco, cliente da Meta, robô, agendamento, autenticação
+app/            páginas do painel e rotas de API (inclui /api/cron, /api/media/upload e /s/[code])
+components/     casca do painel (menu em grupos) e utilidades do cliente
+lib/            schema do banco, cliente da Meta, robô, agendamento, autenticação, regras de mídia
 drizzle/        migração SQL gerada
 tests/          testes com a Graph API simulada (vitest)
 vercel.json     cron diário de reserva para /api/cron (o de 5 em 5 min é o agendador externo)
