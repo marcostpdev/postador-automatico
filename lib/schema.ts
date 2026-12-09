@@ -142,6 +142,16 @@ export const bioLinks = pgTable("bio_links", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Tentativas de login que FALHARAM no painel (blindagem contra adivinhação
+// de senha): uma linha por falha, por IP. Ver lib/login-guard.ts.
+export const loginAttempts = pgTable("login_attempts", {
+  id: serial("id").primaryKey(),
+  ip: text("ip").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  index("login_attempts_ip_created_idx").on(t.ip, t.createdAt),
+]);
+
 export const inboxItems = pgTable("inbox_items", {
   id: serial("id").primaryKey(),
   fbId: text("fb_id").notNull().unique(),

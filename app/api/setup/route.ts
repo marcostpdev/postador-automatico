@@ -37,6 +37,8 @@ ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS public_replies_count integer DEF
 ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS dms_seen_count integer DEFAULT 0;
 ALTER TABLE short_links ADD COLUMN IF NOT EXISTS tag text;
 ALTER TABLE short_links ADD COLUMN IF NOT EXISTS expires_at timestamp;
+CREATE TABLE IF NOT EXISTS login_attempts (id serial PRIMARY KEY, ip text NOT NULL, created_at timestamp NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS login_attempts_ip_created_idx ON login_attempts (ip, created_at);
 `;
 
 export async function POST() {
