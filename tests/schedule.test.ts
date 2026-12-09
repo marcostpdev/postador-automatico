@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nextRepeat, planNextRepeat, isDue, nextSlot } from "@/lib/schedule";
+import { nextRepeat, planNextRepeat, isDue, nextSlot, nextGridSlot } from "@/lib/schedule";
 
 describe("agendamento e repetição", () => {
   it("calcula a próxima repetição somando os dias", () => {
@@ -23,5 +23,29 @@ describe("agendamento e repetição", () => {
     expect(slot.getHours()).toBe(12); expect(slot.getMinutes()).toBe(30);
     const slot2 = nextSlot(["09:00"], new Date("2026-12-10T20:00:00"));
     expect(slot2.getDate()).toBe(11); expect(slot2.getHours()).toBe(9);
+  });
+});
+
+describe("grade por página (nextGridSlot)", () => {
+  // 2026-12-10 é quinta-feira (dia 4); 11 = sexta (5); 17 = quinta seguinte.
+  it("slot hoje, mais tarde", () => {
+    const from = new Date("2026-12-10T10:00:00");
+    const slot = nextGridSlot({ "4": ["09:00", "19:00"] }, from);
+    expect(slot.getDate()).toBe(10); expect(slot.getHours()).toBe(19); expect(slot.getMinutes()).toBe(0);
+  });
+  it("slot só amanhã", () => {
+    const from = new Date("2026-12-10T10:00:00");
+    const slot = nextGridSlot({ "5": ["09:00"] }, from);
+    expect(slot.getDate()).toBe(11); expect(slot.getHours()).toBe(9);
+  });
+  it("slot só na semana seguinte", () => {
+    const from = new Date("2026-12-10T10:00:00");
+    const slot = nextGridSlot({ "4": ["08:00"] }, from);
+    expect(slot.getDate()).toBe(17); expect(slot.getHours()).toBe(8);
+  });
+  it("sem slots, devolve o próprio instante", () => {
+    const from = new Date("2026-12-10T10:00:00");
+    expect(nextGridSlot({}, from).getTime()).toBe(from.getTime());
+    expect(nextGridSlot({ "4": [] }, from).getTime()).toBe(from.getTime());
   });
 });

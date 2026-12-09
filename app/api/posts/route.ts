@@ -1,8 +1,8 @@
-import { desc } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
-import { nextSlot } from "@/lib/schedule";
+import { nextGridSlot, nextSlot } from "@/lib/schedule";
 
 export async function GET() {
   const denied = await requireAuth();
@@ -14,59 +14,207 @@ export async function GET() {
   return Response.json({ ok: true, posts: rows.map((p) => ({ ...p, pageName: pageName.get(p.pageId) || `#${p.pageId}` })) });
 }
 
-// Cria posts: um único, em lote (várias páginas e/ou vários horários da grade).
+// deleteAfter: { kind: "days", days } | { kind: "at", at } → deleteAt do post.
+function deleteAtFrom(scheduledAt: Date, raw: any): Date | null {
+  if (!raw || typeof raw !== "object") return null;
+  if (raw.kind === "days") {
+    const days = Number(raw.days);
+    if (!isFinite(days)) return null;
+    return new Date(scheduledAt.getTime() + days * 86400000);
+  }
+  if (raw.kind === "at") {
+    const d = new Date(raw.at);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  return null;
+}
+
+// republish: { offsetsMinutes: number[], deleteOffsetsMinutes?: (number|null)[] }
+function parseRepublish(raw: any): { offsets: number[]; deleteOffsets: (number | null)[] } | null {
+  if (!raw || !Array.isArray(raw.offsetsMinutes) || !raw.offsetsMinutes.length) return null;
+  const offsets = raw.offsetsMinutes.map(Number).filter((n: number) => isFinite(n));
+  if (!offsets.length) return null;
+  const deleteOffsets = offsets.map((_: number, i: number) => {
+    const v = Array.isArray(raw.deleteOffsetsMinutes) ? raw.deleteOffsetsMinutes[i] : null;
+    return typeof v === "number" && isFinite(v) ? v : null;
+  });
+  return { offsets, deleteOffsets };
+}
+
+function hasValidSlots(slots: unknown): boolean {
+  if (!slots || typeof slots !== "object") return false;
+  return Object.values(slots as Record<string, unknown>).some(
+    (arr) => Array.isArray(arr) && arr.some((t) => /^\d{1,2}:\d{2}$/.test(String(t).trim()))
+  );
+}
+
+type Unit = {
+  message: string;
+  link: string | null;
+  mediaUrls: string[];
+  firstComment: string | null;
+  firstCommentImage: string | null;
+  secondComment: string | null;
+  secondCommentDelayMinutes: number | null;
+  secondCommentAt: string | null;
+  scheduledAt: string | null;
+  deleteAfter?: any;
+  republish?: any;
+};
+
+function unitFrom(src: any, fallbackSecondCommentAt: string | null = null): Unit {
+  return {
+    message: String(src?.message || ""),
+    link: src?.link ? String(src.link) : null,
+    mediaUrls: Array.isArray(src?.mediaUrls) ? src.mediaUrls.map(String).slice(0, 10) : [],
+    firstComment: src?.firstComment ? String(src.firstComment) : null,
+    firstCommentImage: src?.firstCommentImage ? String(src.firstCommentImage) : null,
+    secondComment: src?.secondComment ? String(src.secondComment) : null,
+    secondCommentDelayMinutes: src?.secondCommentDelayMinutes ? Number(src.secondCommentDelayMinutes) : null,
+    secondCommentAt: src?.secondCommentAt ? String(src.secondCommentAt) : fallbackSecondCommentAt,
+    scheduledAt: src?.scheduledAt ? String(src.scheduledAt) : null,
+    deleteAfter: src?.deleteAfter,
+    republish: src?.republish,
+  };
+}
+
+function secondCommentAtFor(unit: Unit, t: Date, shiftMs = 0): Date | null {
+  if (!unit.secondComment) return null;
+  if (unit.secondCommentDelayMinutes) return new Date(t.getTime() + unit.secondCommentDelayMinutes * 60000);
+  if (unit.secondCommentAt) {
+    const d = new Date(unit.secondCommentAt);
+    return isNaN(d.getTime()) ? null : new Date(d.getTime() + shiftMs);
+  }
+  return null;
+}
+
+// Cria posts: único, em lote (várias páginas/horários), por itens
+// (lote/compartilhar), com grade por página, exclusão programada e
+// republicações. Todos os posts de uma chamada compartilham o batchId.
 export async function POST(req: Request) {
   const denied = await requireAuth();
   if (denied) return denied;
   const body = await req.json().catch(() => ({}));
   const pageIds: number[] = Array.isArray(body.pageIds) ? body.pageIds.map(Number).filter(Boolean) : [];
   if (!pageIds.length) return Response.json({ ok: false, error: "Escolha pelo menos uma Página." }, { status: 400 });
-  const message = String(body.message || "");
-  const mediaUrls: string[] = Array.isArray(body.mediaUrls) ? body.mediaUrls.map(String).slice(0, 10) : [];
-  if (!message && !mediaUrls.length && !body.link) {
-    return Response.json({ ok: false, error: "Escreva um texto, um link ou adicione mídia." }, { status: 400 });
-  }
-
-  // Horários: lista explícita, ou grade de horários a partir de agora, ou um horário único.
-  let times: Date[] = [];
-  if (Array.isArray(body.scheduledTimes) && body.scheduledTimes.length) {
-    times = body.scheduledTimes.map((t: string) => new Date(t)).filter((d: Date) => !isNaN(d.getTime()));
-  } else if (body.useGrid) {
-    const gridRaw = (await getSetting("schedule_grid")) || "09:00,12:30,19:00";
-    const grid = gridRaw.split(",").map((s: string) => s.trim()).filter(Boolean);
-    let cursor = new Date();
-    const n = Math.max(1, Number(body.gridCount || 1));
-    for (let i = 0; i < n; i++) { cursor = nextSlot(grid, cursor); times.push(new Date(cursor)); }
-  } else if (body.scheduledAt) {
-    times = [new Date(body.scheduledAt)];
-  }
-  if (!times.length) return Response.json({ ok: false, error: "Defina o horário do post." }, { status: 400 });
 
   const db = getDb();
-  const created: number[] = [];
-  for (const pageId of pageIds) {
-    for (const t of times) {
-      const secondAt = body.secondComment && body.secondCommentDelayMinutes
-        ? new Date(t.getTime() + Number(body.secondCommentDelayMinutes) * 60000)
-        : body.secondCommentAt ? new Date(body.secondCommentAt) : null;
-      const [row] = await db.insert(schema.posts).values({
-        pageId,
-        message,
-        link: body.link ? String(body.link) : null,
-        mediaUrls,
-        postType: ["feed", "reels", "story"].includes(body.postType) ? body.postType : "feed",
-        scheduledAt: t,
-        status: "agendado",
-        firstComment: body.firstComment ? String(body.firstComment) : null,
-        firstCommentImage: body.firstCommentImage ? String(body.firstCommentImage) : null,
-        secondComment: body.secondComment ? String(body.secondComment) : null,
-        secondCommentAt: secondAt,
-        repeatEveryDays: body.repeatEveryDays ? Number(body.repeatEveryDays) : null,
-        repeatUntil: body.repeatUntil ? new Date(body.repeatUntil) : null,
-        deleteAfterRepeat: !!body.deleteAfterRepeat,
-      }).returning();
-      created.push(row.id);
+  const batchId = `lote-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const postType = ["feed", "reels", "story"].includes(body.postType) ? body.postType : "feed";
+  const publishNow = body.publishNow === true;
+  const useGrid = !!body.useGrid;
+  const gridCount = Math.max(1, Number(body.gridCount || 1));
+
+  // Unidades de conteúdo: modo itens (lote/compartilhar) ou post único.
+  const itemsMode = Array.isArray(body.items) && body.items.length > 0;
+  const units: Unit[] = itemsMode
+    ? body.items.map((it: any) => unitFrom(it, body.secondCommentAt ? String(body.secondCommentAt) : null))
+    : [unitFrom(body)];
+
+  for (const unit of units) {
+    if (!unit.message && !unit.mediaUrls.length && !unit.link) {
+      return Response.json({ ok: false, error: "Escreva um texto, um link ou adicione mídia." }, { status: 400 });
     }
   }
-  return Response.json({ ok: true, created });
+
+  // Horários explícitos (só no modo de post único, valem para todas as páginas).
+  let explicitTimes: Date[] | null = null;
+  if (!itemsMode && Array.isArray(body.scheduledTimes) && body.scheduledTimes.length) {
+    explicitTimes = body.scheduledTimes.map((t: string) => new Date(t)).filter((d: Date) => !isNaN(d.getTime()));
+  }
+
+  // Grade global (setting schedule_grid) — reserva quando a página não tem grade própria.
+  let globalGrid: string[] | null = null;
+  async function globalGridTimes(count: number): Promise<Date[]> {
+    if (!globalGrid) {
+      const gridRaw = (await getSetting("schedule_grid")) || "09:00,12:30,19:00";
+      globalGrid = gridRaw.split(",").map((s: string) => s.trim()).filter(Boolean);
+    }
+    const times: Date[] = [];
+    let cursor = new Date();
+    for (let i = 0; i < count; i++) { cursor = nextSlot(globalGrid, cursor); times.push(new Date(cursor)); }
+    return times;
+  }
+
+  // Horários da grade DA PÁGINA (primeira grade salva em schedule_grids);
+  // sem grade válida, cai para a grade global.
+  async function gridTimesForPage(pageId: number, count: number): Promise<Date[]> {
+    const rows = await db.select().from(schema.scheduleGrids)
+      .where(eq(schema.scheduleGrids.pageId, pageId))
+      .orderBy(asc(schema.scheduleGrids.createdAt))
+      .limit(1);
+    const grid = rows[0];
+    if (grid && hasValidSlots(grid.slots)) {
+      const times: Date[] = [];
+      let cursor = new Date();
+      for (let i = 0; i < count; i++) { cursor = nextGridSlot(grid.slots, cursor); times.push(new Date(cursor)); }
+      return times;
+    }
+    return globalGridTimes(count);
+  }
+
+  const created: number[] = [];
+  async function createPost(pageId: number, unit: Unit, t: Date, deleteAt: Date | null, shiftMs: number) {
+    const [row] = await db.insert(schema.posts).values({
+      pageId,
+      message: unit.message,
+      link: unit.link,
+      mediaUrls: unit.mediaUrls,
+      postType,
+      scheduledAt: t,
+      status: "agendado",
+      batchId,
+      deleteAt,
+      firstComment: unit.firstComment,
+      firstCommentImage: unit.firstCommentImage,
+      secondComment: unit.secondComment,
+      secondCommentAt: secondCommentAtFor(unit, t, shiftMs),
+      repeatEveryDays: body.repeatEveryDays ? Number(body.repeatEveryDays) : null,
+      repeatUntil: body.repeatUntil ? new Date(body.repeatUntil) : null,
+      deleteAfterRepeat: !!body.deleteAfterRepeat,
+    }).returning();
+    created.push(row.id);
+  }
+
+  const shareIntervalSeconds = itemsMode ? Number(body.shareIntervalSeconds || 0) : 0;
+
+  for (const unit of units) {
+    const effDeleteAfter = unit.deleteAfter ?? body.deleteAfter;
+    const effRepublish = parseRepublish(unit.republish ?? body.republish);
+    for (let pi = 0; pi < pageIds.length; pi++) {
+      const pageId = pageIds[pi];
+      let times: Date[];
+      if (publishNow) {
+        times = [new Date()];
+      } else if (explicitTimes) {
+        times = explicitTimes;
+      } else if (useGrid) {
+        times = await gridTimesForPage(pageId, gridCount);
+      } else if (unit.scheduledAt) {
+        const d = new Date(unit.scheduledAt);
+        times = isNaN(d.getTime()) ? [] : [d];
+      } else {
+        times = [];
+      }
+      if (!times.length) return Response.json({ ok: false, error: "Defina o horário do post." }, { status: 400 });
+      if (shareIntervalSeconds) {
+        times = times.map((t) => new Date(t.getTime() + shareIntervalSeconds * 1000 * pi));
+      }
+      for (const t of times) {
+        await createPost(pageId, unit, t, deleteAtFrom(t, effDeleteAfter), 0);
+        if (effRepublish) {
+          for (let i = 0; i < effRepublish.offsets.length; i++) {
+            const offsetMs = effRepublish.offsets[i] * 60000;
+            const extraAt = new Date(t.getTime() + offsetMs);
+            const delOff = effRepublish.deleteOffsets[i];
+            const extraDeleteAt = delOff !== null && delOff !== undefined
+              ? new Date(extraAt.getTime() + delOff * 60000)
+              : null;
+            await createPost(pageId, unit, extraAt, extraDeleteAt, offsetMs);
+          }
+        }
+      }
+    }
+  }
+  return Response.json({ ok: true, created, batchId });
 }

@@ -63,16 +63,47 @@ export const posts = pgTable("posts", {
   repeatEveryDays: integer("repeat_every_days"),
   repeatUntil: timestamp("repeat_until"),
   deleteAfterRepeat: boolean("delete_after_repeat").default(false).notNull(),
+  batchId: text("batch_id"),
+  deleteAt: timestamp("delete_at"),
+  deletedAt: timestamp("deleted_at"),
   parentId: integer("parent_id"),
   publishedAt: timestamp("published_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const templates = pgTable("templates", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  message: text("message").notNull().default(""),
+  firstComment: text("first_comment"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const scheduleGrids = pgTable("schedule_grids", {
+  id: serial("id").primaryKey(),
+  pageId: integer("page_id").notNull(),
+  name: text("name").notNull(),
+  timezone: text("timezone").notNull().default("America/Sao_Paulo"),
+  slots: jsonb("slots").$type<Record<string, string[]>>().default({}).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const autoRules = pgTable("auto_rules", {
   id: serial("id").primaryKey(),
   pageId: integer("page_id"), // null = todas as páginas
+  name: text("name"),
   keyword: text("keyword").notNull(),
   reply: text("reply").notNull(),
+  listenOn: text("listen_on").default("comentario"),
+  publicReplies: text("public_replies"),
+  stage2Keywords: text("stage2_keywords"),
+  stage2Button: text("stage2_button"),
+  stage2Message: text("stage2_message"),
+  trackClicks: boolean("track_clicks").default(false),
+  triggeredCount: integer("triggered_count").default(0),
+  dmsSentCount: integer("dms_sent_count").default(0),
+  publicRepliesCount: integer("public_replies_count").default(0),
+  dmsSeenCount: integer("dms_seen_count").default(0),
   active: boolean("active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -82,7 +113,17 @@ export const shortLinks = pgTable("short_links", {
   code: text("code").notNull().unique(),
   url: text("url").notNull(),
   clicks: integer("clicks").default(0).notNull(),
+  tag: text("tag"),
+  expiresAt: timestamp("expires_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const linkClicks = pgTable("link_clicks", {
+  id: serial("id").primaryKey(),
+  linkId: integer("link_id").notNull(),
+  clickedAt: timestamp("clicked_at").defaultNow().notNull(),
+  referrer: text("referrer"),
+  userAgent: text("user_agent"),
 });
 
 export const bioLinks = pgTable("bio_links", {

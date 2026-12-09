@@ -1,7 +1,8 @@
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, isNull, lte } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { MetaClient } from "./meta";
 import { planNextRepeat } from "./schedule";
+import { renderPostText } from "./text";
 
 // Robô publicador: chamado em /api/cron pelo agendador externo gratuito
 // (ex.: cron-job.org, a cada 5 min) ou pelo botão "Rodar robô agora".
@@ -14,12 +15,13 @@ export type RobotResult = {
   comments: number;
   secondComments: number;
   repeats: number;
+  deleted: number;
   details: string[];
 };
 
 export async function runRobot(meta = new MetaClient(), now = new Date()): Promise<RobotResult> {
   const db = getDb();
-  const result: RobotResult = { published: 0, failed: 0, comments: 0, secondComments: 0, repeats: 0, details: [] };
+  const result: RobotResult = { published: 0, failed: 0, comments: 0, secondComments: 0, repeats: 0, deleted: 0, details: [] };
 
   const due = await db
     .select()
@@ -42,21 +44,23 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
       const media = (post.mediaUrls || []) as string[];
       const videos = media.filter((u) => /\.(mp4|mov|webm)(\?|$)/i.test(u));
       const images = media.filter((u) => !/\.(mp4|mov|webm)(\?|$)/i.test(u));
+      // Spintax e variáveis {nome}/{primeiro_nome} resolvidos na publicação.
+      const message = renderPostText(post.message, page.name);
       let fbId: string;
       if (post.postType === "reels" && videos.length) {
-        fbId = await meta.publishVideo(page.fbPageId, page.pageToken, { videoUrl: videos[0], description: post.message });
+        fbId = await meta.publishVideo(page.fbPageId, page.pageToken, { videoUrl: videos[0], description: message });
       } else if (images.length) {
-        fbId = await meta.publishPhotoPost(page.fbPageId, page.pageToken, { message: post.message, imageUrls: images });
+        fbId = await meta.publishPhotoPost(page.fbPageId, page.pageToken, { message, imageUrls: images });
       } else if (videos.length) {
-        fbId = await meta.publishVideo(page.fbPageId, page.pageToken, { videoUrl: videos[0], description: post.message });
+        fbId = await meta.publishVideo(page.fbPageId, page.pageToken, { videoUrl: videos[0], description: message });
       } else {
-        fbId = await meta.publishFeed(page.fbPageId, page.pageToken, { message: post.message, link: post.link || undefined });
+        fbId = await meta.publishFeed(page.fbPageId, page.pageToken, { message, link: post.link || undefined });
       }
 
       let firstDone = false;
       if (post.firstComment) {
         try {
-          await meta.comment(fbId, page.pageToken, { message: post.firstComment, imageUrl: post.firstCommentImage || undefined });
+          await meta.comment(fbId, page.pageToken, { message: renderPostText(post.firstComment, page.name), imageUrl: post.firstCommentImage || undefined });
           firstDone = true;
           result.comments++;
         } catch (e: any) {
@@ -93,6 +97,10 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
           repeatEveryDays: post.repeatEveryDays,
           repeatUntil: post.repeatUntil,
           deleteAfterRepeat: post.deleteAfterRepeat,
+          batchId: post.batchId,
+          deleteAt: post.deleteAt
+            ? new Date(post.deleteAt.getTime() + (next.getTime() - post.scheduledAt.getTime()))
+            : null,
           parentId: post.parentId ?? post.id,
         });
         result.repeats++;
@@ -122,11 +130,36 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
     const page = pageRows[0];
     if (!page?.pageToken) continue;
     try {
-      await meta.comment(post.fbPostId, page.pageToken, { message: post.secondComment });
+      await meta.comment(post.fbPostId, page.pageToken, { message: renderPostText(post.secondComment, page.name) });
       await db.update(schema.posts).set({ secondCommentDone: true }).where(eq(schema.posts.id, post.id));
       result.secondComments++;
     } catch (e: any) {
       result.details.push(`Post ${post.id}: 2º comentário falhou (${e?.message}).`);
+    }
+  }
+
+  // Exclusões programadas vencidas (melhor esforço: erro registra e segue)
+  const dueDelete = await db
+    .select()
+    .from(schema.posts)
+    .where(and(
+      eq(schema.posts.status, "publicado"),
+      lte(schema.posts.deleteAt, now),
+      isNull(schema.posts.deletedAt)
+    ))
+    .limit(20);
+  for (const post of dueDelete) {
+    if (!post.fbPostId) continue;
+    const pageRows = await db.select().from(schema.pages).where(eq(schema.pages.id, post.pageId)).limit(1);
+    const page = pageRows[0];
+    if (!page?.pageToken) continue;
+    try {
+      await meta.deletePost(post.fbPostId, page.pageToken);
+      await db.update(schema.posts).set({ deletedAt: now }).where(eq(schema.posts.id, post.id));
+      result.deleted++;
+      result.details.push(`Post ${post.id} excluído do Facebook (exclusão programada).`);
+    } catch (e: any) {
+      result.details.push(`Post ${post.id}: exclusão programada falhou (${e?.message}).`);
     }
   }
 
@@ -142,6 +175,7 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
       comments: result.comments,
       secondComments: result.secondComments,
       repeats: result.repeats,
+      deleted: result.deleted,
     }));
   } catch { /* registro é melhor esforço */ }
 

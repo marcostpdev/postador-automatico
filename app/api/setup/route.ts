@@ -14,6 +14,25 @@ CREATE TABLE IF NOT EXISTS auto_rules (id serial PRIMARY KEY, page_id integer, k
 CREATE TABLE IF NOT EXISTS short_links (id serial PRIMARY KEY, code text NOT NULL UNIQUE, url text NOT NULL, clicks integer NOT NULL DEFAULT 0, created_at timestamp NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS bio_links (id serial PRIMARY KEY, title text NOT NULL, url text NOT NULL, position integer NOT NULL DEFAULT 0, active boolean NOT NULL DEFAULT true, created_at timestamp NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS inbox_items (id serial PRIMARY KEY, fb_id text NOT NULL UNIQUE, page_id integer NOT NULL, sender_name text, message text, received_at timestamp, created_at timestamp NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS templates (id serial PRIMARY KEY, name text NOT NULL, message text NOT NULL DEFAULT '', first_comment text, created_at timestamp NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS schedule_grids (id serial PRIMARY KEY, page_id integer NOT NULL, name text NOT NULL, timezone text NOT NULL DEFAULT 'America/Sao_Paulo', slots jsonb NOT NULL DEFAULT '{}', created_at timestamp NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS link_clicks (id serial PRIMARY KEY, link_id integer NOT NULL, clicked_at timestamp NOT NULL DEFAULT now(), referrer text, user_agent text);
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS batch_id text;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS delete_at timestamp;
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS deleted_at timestamp;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS name text;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS listen_on text DEFAULT 'comentario';
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS public_replies text;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS stage2_keywords text;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS stage2_button text;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS stage2_message text;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS track_clicks boolean DEFAULT false;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS triggered_count integer DEFAULT 0;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS dms_sent_count integer DEFAULT 0;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS public_replies_count integer DEFAULT 0;
+ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS dms_seen_count integer DEFAULT 0;
+ALTER TABLE short_links ADD COLUMN IF NOT EXISTS tag text;
+ALTER TABLE short_links ADD COLUMN IF NOT EXISTS expires_at timestamp;
 `;
 
 export async function POST() {

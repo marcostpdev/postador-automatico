@@ -39,3 +39,36 @@ export function nextSlot(grid: string[], from: Date): Date {
   }
   return from;
 }
+
+// Grade por página: slots por dia da semana (0=domingo..6=sábado), valores
+// "HH:MM". Devolve o próximo instante > from que case com algum slot,
+// procurando até 8 dias à frente; sem slot válido, devolve `from`.
+export function nextGridSlot(
+  slots: Record<string, string[]> | Record<number, string[]>,
+  from: Date
+): Date {
+  const byDay = new Map<number, string[]>();
+  for (const [k, v] of Object.entries(slots || {})) {
+    const day = Number(k);
+    if (!Number.isInteger(day) || day < 0 || day > 6 || !Array.isArray(v)) continue;
+    const times = v
+      .map((t) => String(t).trim())
+      .filter((t) => /^\d{1,2}:\d{2}$/.test(t))
+      .sort();
+    if (times.length) byDay.set(day, times);
+  }
+  if (!byDay.size) return from;
+  for (let add = 0; add < 8; add++) {
+    const base = new Date(from);
+    base.setDate(base.getDate() + add);
+    const times = byDay.get(base.getDay());
+    if (!times) continue;
+    for (const t of times) {
+      const [h, m] = t.split(":").map(Number);
+      const d = new Date(base);
+      d.setHours(h, m, 0, 0);
+      if (d > from) return d;
+    }
+  }
+  return from;
+}
