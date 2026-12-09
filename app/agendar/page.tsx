@@ -1,200 +1,837 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { upload } from "@vercel/blob/client";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/components/api";
-import {
-  combineMediaUrls,
-  countMedia,
-  validateUploadBatch,
-  MAX_MEDIA_PER_POST,
-  MAX_FILE_MB,
-} from "@/lib/media";
+import PagePicker from "@/components/PagePicker";
+import MediaUploader from "@/components/MediaUploader";
+import BatchUploader, { type BatchItem } from "@/components/BatchUploader";
+import EmojiButton, { insertAtCursor } from "@/components/EmojiButton";
+import { parseCsvPosts, type CsvPostItem } from "@/lib/csv";
 
-type UploadedMedia = { url: string; name: string; kind: "image" | "video" };
+// ---------- helpers ----------
+function toLocalInput(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+const plusHour = () => toLocalInput(new Date(Date.now() + 3600000));
+const fmtHM = (d: Date) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-export default function Agendar() {
-  const [pages, setPages] = useState<any[]>([]);
-  const [groups, setGroups] = useState<any[]>([]);
+type DeleteAfter = { kind: "days"; days: number } | { kind: "at"; at: string } | undefined;
+function buildDeleteAfter(sel: string, exact: string): DeleteAfter {
+  if (!sel) return undefined;
+  if (sel === "exata") {
+    if (!exact) return undefined;
+    return { kind: "at", at: new Date(exact).toISOString() };
+  }
+  return { kind: "days", days: Number(sel) };
+}
+
+const DELETE_DAY_SELECT = (
+  <>
+    <option value="">Não apagar automaticamente</option>
+    <option value="1">Após 1 dia</option>
+    <option value="3">Após 3 dias</option>
+    <option value="7">Após 7 dias</option>
+    <option value="8">Após 8 dias</option>
+    <option value="10">Após 10 dias</option>
+    <option value="15">Após 15 dias</option>
+    <option value="30">Após 30 dias</option>
+    <option value="exata">Definir data e hora exata</option>
+  </>
+);
+
+const DELETE_MIN_OPTIONS: [string, string][] = [
+  ["", "Não apagar"],
+  ["15", "15 min depois"], ["30", "30 min depois"], ["40", "40 min depois"],
+  ["60", "1 h depois"], ["120", "2 h depois"], ["180", "3 h depois"],
+  ["360", "6 h depois"], ["720", "12 h depois"], ["1440", "1 dia depois"],
+  ["2880", "2 dias depois"], ["4320", "3 dias depois"], ["10080", "7 dias depois"],
+];
+function DeleteMinSelect({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <select
+      value={value === null ? "" : String(value)}
+      onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
+      style={{ width: "auto", margin: 0 }}
+    >
+      {DELETE_MIN_OPTIONS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}
+    </select>
+  );
+}
+
+const INTERVAL_OPTIONS: [number, string][] = [
+  [15, "15 min depois"], [30, "30 min depois"], [40, "40 min depois"], [60, "1 h depois"],
+  [120, "2 h depois"], [180, "3 h depois"], [360, "6 h depois"], [720, "12 h depois"],
+  [1440, "1 dia depois"], [2880, "2 dias depois"], [4320, "3 dias depois"], [10080, "7 dias depois"],
+];
+
+const SECOND_DELAYS: [number, string][] = [
+  [15, "15 minutos"], [30, "30 minutos"], [60, "1 hora"], [120, "2 horas"], [180, "3 horas"],
+  [360, "6 horas"], [720, "12 horas"], [1440, "24 horas"], [2880, "2 dias"], [10080, "7 dias"],
+];
+
+function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="check" style={{ gap: 10 }}>
+      <span className="switch">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span className="track" />
+      </span>
+      <span>{label}</span>
+    </label>
+  );
+}
+
+function FormatSeg({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <>
+      <label>FORMATO DA PUBLICAÇÃO</label>
+      <div className="segbtns">
+        {[["feed", "Feed"], ["reels", "Reels"], ["story", "Story"]].map(([v, l]) => (
+          <button key={v} type="button" className={`segbtn${value === v ? " active" : ""}`} onClick={() => onChange(v)}>{l}</button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ---------- POST ÚNICO ----------
+type RepubRow = { intervalMin: number; deleteMin: number | null };
+
+function SinglePost({
+  pages, groups, accounts, applyTpl, onStateChange,
+}: {
+  pages: any[]; groups: any[]; accounts: any[];
+  applyTpl: { message: string; firstComment: string; nonce: number } | null;
+  onStateChange: (message: string, firstComment: string) => void;
+}) {
   const [sel, setSel] = useState<number[]>([]);
-  const [message, setMessage] = useState("");
-  const [link, setLink] = useState("");
-  const [media, setMedia] = useState("");
-  const [uploads, setUploads] = useState<UploadedMedia[]>([]);
-  const [blobOn, setBlobOn] = useState<boolean | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [mediaMsg, setMediaMsg] = useState<any>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const [postType, setPostType] = useState("feed");
-  const [when, setWhen] = useState("");
-  const [useGrid, setUseGrid] = useState(false);
-  const [gridCount, setGridCount] = useState(1);
+  const [message, setMessage] = useState("");
+  const [keep, setKeep] = useState(false);
+  const [mediaUrls, setMediaUrls] = useState<string[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [commentBusy, setCommentBusy] = useState(false);
+  const [mediaKey, setMediaKey] = useState(0);
   const [firstComment, setFirstComment] = useState("");
-  const [firstCommentImage, setFirstCommentImage] = useState("");
+  const [firstCommentImage, setFirstCommentImage] = useState<string[]>([]);
+  const [showSecond, setShowSecond] = useState(false);
   const [secondComment, setSecondComment] = useState("");
   const [secondDelay, setSecondDelay] = useState(60);
-  const [repeatEveryDays, setRepeatEveryDays] = useState(0);
-  const [repeatUntil, setRepeatUntil] = useState("");
-  const [deleteAfterRepeat, setDeleteAfterRepeat] = useState(false);
+  const [when, setWhen] = useState(plusHour());
+  const [useGrid, setUseGrid] = useState(false);
+  const [gridCount, setGridCount] = useState(1);
+  const [delOn, setDelOn] = useState(false);
+  const [delSel, setDelSel] = useState("");
+  const [delExact, setDelExact] = useState("");
+  const [link, setLink] = useState("");
+  const [repubOn, setRepubOn] = useState(false);
+  const [firstDeleteMin, setFirstDeleteMin] = useState<number | null>(60);
+  const [repubRows, setRepubRows] = useState<RepubRow[]>([]);
+  const [repTimes, setRepTimes] = useState(2);
+  const [repInterval, setRepInterval] = useState(1440);
+  const [msg, setMsg] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const msgRef = useRef<HTMLTextAreaElement>(null);
+  const fcRef = useRef<HTMLTextAreaElement>(null);
+  const scRef = useRef<HTMLTextAreaElement>(null);
+
+  // Restaurar "Manter legenda e comentário" salvo.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("agendar_keep");
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved.keep) {
+          setKeep(true);
+          if (saved.message) setMessage(saved.message);
+          if (saved.firstComment) setFirstComment(saved.firstComment);
+        }
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => { if (applyTpl) { setMessage(applyTpl.message); setFirstComment(applyTpl.firstComment || ""); } }, [applyTpl]);
+  useEffect(() => { onStateChange(message, firstComment); }, [message, firstComment, onStateChange]);
+
+  function insertInMessage(text: string, wrapSelection = false) {
+    const el = msgRef.current;
+    if (wrapSelection && el && el.selectionStart !== el.selectionEnd) {
+      const s = el.selectionStart ?? 0, e = el.selectionEnd ?? 0;
+      const next = message.slice(0, s) + "[" + message.slice(s, e) + "|]" + message.slice(e);
+      setMessage(next);
+      return;
+    }
+    const { next, cursor } = insertAtCursor(el, message, text);
+    setMessage(next);
+    requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(cursor, cursor); } });
+  }
+
+  function resetAll() {
+    setSel([]); setPostType("feed"); setMessage(""); setMediaUrls([]); setPreviewUrls([]);
+    setFirstComment(""); setFirstCommentImage([]); setShowSecond(false); setSecondComment("");
+    setSecondDelay(60); setWhen(plusHour()); setUseGrid(false); setGridCount(1);
+    setDelOn(false); setDelSel(""); setDelExact(""); setLink("");
+    setRepubOn(false); setFirstDeleteMin(60); setRepubRows([]);
+    setMediaKey((k) => k + 1);
+  }
+
+  function buildPayload(publishNow: boolean) {
+    let deleteAfter: DeleteAfter;
+    let republish: any;
+    if (repubOn) {
+      // Com PUBLICAR DE NOVO ligado, a exclusão vem das linhas de republicação.
+      if (firstDeleteMin !== null) {
+        if (!useGrid && when) deleteAfter = { kind: "at", at: new Date(new Date(when).getTime() + firstDeleteMin * 60000).toISOString() };
+        else deleteAfter = { kind: "days", days: Math.max(1, Math.round(firstDeleteMin / 1440)) };
+      }
+      if (repubRows.length) {
+        let acc = 0;
+        const offsetsMinutes: number[] = [];
+        const deleteOffsetsMinutes: (number | null)[] = [];
+        for (const r of repubRows) { acc += r.intervalMin; offsetsMinutes.push(acc); deleteOffsetsMinutes.push(r.deleteMin); }
+        republish = { offsetsMinutes, deleteOffsetsMinutes };
+      }
+    } else if (delOn) {
+      deleteAfter = buildDeleteAfter(delSel, delExact);
+    }
+    return {
+      pageIds: sel,
+      message,
+      link: link || undefined,
+      mediaUrls,
+      postType,
+      publishNow: publishNow || undefined,
+      scheduledAt: !publishNow && !useGrid ? (when ? new Date(when).toISOString() : undefined) : undefined,
+      useGrid: !publishNow && useGrid ? true : undefined,
+      gridCount: !publishNow && useGrid ? gridCount : undefined,
+      firstComment: firstComment || undefined,
+      firstCommentImage: firstCommentImage[0] || undefined,
+      secondComment: showSecond && secondComment ? secondComment : undefined,
+      secondCommentDelayMinutes: showSecond && secondComment ? secondDelay : undefined,
+      deleteAfter,
+      republish,
+    };
+  }
+
+  async function submit(publishNow: boolean) {
+    setBusy(true); setMsg(null);
+    const r = await api("/api/posts", { method: "POST", body: JSON.stringify(buildPayload(publishNow)) });
+    setBusy(false);
+    if (r.ok) {
+      setMsg({ tipo: "ok", texto: `${r.created.length} post(s) ${publishNow ? "publicado(s)" : "agendado(s)"}! Veja em Fila de Posts.` });
+      if (keep) {
+        try { localStorage.setItem("agendar_keep", JSON.stringify({ keep: true, message, firstComment })); } catch { /* ignore */ }
+      } else {
+        resetAll();
+      }
+    } else setMsg({ tipo: "erro", texto: r.error || "Não foi possível salvar o post." });
+  }
+
+  function toggleKeep(v: boolean) {
+    setKeep(v);
+    try {
+      if (v) localStorage.setItem("agendar_keep", JSON.stringify({ keep: true, message, firstComment }));
+      else localStorage.setItem("agendar_keep", JSON.stringify({ keep: false }));
+    } catch { /* ignore */ }
+  }
+
+  function fillRepeat() {
+    const rows: RepubRow[] = [];
+    for (let i = 0; i < repTimes - 1; i++) rows.push({ intervalMin: repInterval, deleteMin: 60 });
+    // "Repetir N vezes" = N publicações no total → N-1 linhas extras além da 1ª.
+    setRepubRows(rows.length ? rows : [{ intervalMin: repInterval, deleteMin: 60 }]);
+  }
+
+  // Linha do tempo textual das republicações.
+  const timeline = (() => {
+    if (!repubOn) return null;
+    const total = (1 + repubRows.length) * sel.length * (useGrid ? gridCount : 1);
+    const summary = `${1 + repubRows.length} publicações × ${sel.length} páginas = ${total} posts na Fila`;
+    if (useGrid || !when) return { text: "As publicações seguem a grade de horários da página.", summary };
+    const base = new Date(when);
+    const parts: string[] = [];
+    let cursor = new Date(base);
+    parts.push(`▲ ${fmtHM(cursor)} publica`);
+    if (firstDeleteMin !== null) parts.push(`✕ ${fmtHM(new Date(cursor.getTime() + firstDeleteMin * 60000))} apaga`);
+    for (const r of repubRows) {
+      cursor = new Date(cursor.getTime() + r.intervalMin * 60000);
+      parts.push(`▲ ${fmtHM(cursor)} publica`);
+      if (r.deleteMin !== null) parts.push(`✕ ${fmtHM(new Date(cursor.getTime() + r.deleteMin * 60000))} apaga`);
+    }
+    return { text: parts.join(" "), summary };
+  })();
+
+  const firstPage = pages.find((p) => p.id === sel[0]);
+  const uploading = mediaBusy || commentBusy;
+
+  return (
+    <div className="cols2">
+      <div>
+        {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
+        <div className="card">
+          <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
+          <FormatSeg value={postType} onChange={setPostType} />
+          <label>LEGENDA DO POST</label>
+          <textarea
+            ref={msgRef}
+            rows={5}
+            placeholder="Digite a legenda do seu post..."
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+          <div className="charcount">{message.length} caracteres</div>
+          <div className="row" style={{ marginBottom: 10 }}>
+            <EmojiButton textareaRef={msgRef} value={message} onChange={setMessage} />
+            <button type="button" className="btn sec small" onClick={() => insertInMessage("[Olá|Oi]", true)}>Spintax</button>
+            <button type="button" className="btn sec small" onClick={() => insertInMessage("{nome}")}>{"{Nome}"}</button>
+          </div>
+          <Toggle checked={keep} onChange={toggleKeep} label="Manter legenda e comentário" />
+          <p className="helptext">Ligado: a legenda e o 1º comentário continuam preenchidos após publicar/agendar (só o F5 zera).</p>
+
+          <label>MÍDIA</label>
+          <MediaUploader
+            key={`media-${mediaKey}`}
+            value={mediaUrls}
+            onChange={setMediaUrls}
+            onBusyChange={setMediaBusy}
+            onPreviewChange={setPreviewUrls}
+          />
+
+          <label style={{ marginTop: 14, display: "block" }}>Primeiro Comentário (Opcional)</label>
+          <textarea
+            ref={fcRef}
+            rows={2}
+            placeholder="Adicione hashtags ou um comentário fixado..."
+            value={firstComment}
+            onChange={(e) => setFirstComment(e.target.value)}
+          />
+          <div style={{ marginBottom: 10 }}>
+            <EmojiButton textareaRef={fcRef} value={firstComment} onChange={setFirstComment} />
+          </div>
+          <label>Anexar imagem ao comentário (Apenas Facebook)</label>
+          <MediaUploader
+            key={`fcimg-${mediaKey}`}
+            value={firstCommentImage}
+            onChange={setFirstCommentImage}
+            max={1}
+            showUrlField={false}
+            onBusyChange={setCommentBusy}
+          />
+
+          {!showSecond ? (
+            <button type="button" className="btn sec small" style={{ marginTop: 12 }} onClick={() => setShowSecond(true)}>
+              + Adicionar 2º comentário (em outro horário)
+            </button>
+          ) : (
+            <div style={{ marginTop: 14 }}>
+              <label>Segundo Comentário (Opcional)</label>
+              <textarea
+                ref={scRef}
+                rows={2}
+                placeholder="Ex: Gostou? Salva o post para fazer depois! 😉"
+                value={secondComment}
+                onChange={(e) => setSecondComment(e.target.value)}
+              />
+              <div className="row">
+                <EmojiButton textareaRef={scRef} value={secondComment} onChange={setSecondComment} />
+                <button type="button" className="btn sec small" onClick={() => { setShowSecond(false); setSecondComment(""); }}>Remover 2º comentário</button>
+              </div>
+              <div className="row" style={{ marginTop: 10 }}>
+                <span style={{ fontSize: 14 }}>Publicar</span>
+                <select value={secondDelay} onChange={(e) => setSecondDelay(Number(e.target.value))} style={{ width: "auto", margin: 0 }}>
+                  {SECOND_DELAYS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+                <span style={{ fontSize: 14 }}>depois que o post for publicado</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <h2>Opções</h2>
+          <label>DATA E HORA</label>
+          <label className="check">
+            <input type="checkbox" checked={useGrid} onChange={(e) => setUseGrid(e.target.checked)} />
+            Usar Grade de Horários
+          </label>
+          {useGrid ? (
+            <>
+              <label>Quantidade de posts na grade</label>
+              <input type="number" min={1} max={30} value={gridCount} onChange={(e) => setGridCount(Math.min(30, Math.max(1, Number(e.target.value) || 1)))} />
+            </>
+          ) : (
+            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+          )}
+
+          <Toggle checked={delOn} onChange={setDelOn} label="AGENDAR EXCLUSÃO DO POST?" />
+          {delOn && (
+            <>
+              <select value={delSel} onChange={(e) => setDelSel(e.target.value)}>{DELETE_DAY_SELECT}</select>
+              {delSel === "exata" && <input type="datetime-local" value={delExact} onChange={(e) => setDelExact(e.target.value)} />}
+            </>
+          )}
+
+          <label style={{ display: "block", marginTop: 12 }}>COMPARTILHAR LINK (Opcional — apenas Facebook)</label>
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://..." />
+
+          <Toggle checked={repubOn} onChange={setRepubOn} label="PUBLICAR DE NOVO" />
+          {repubOn && (
+            <div>
+              <div className="row" style={{ margin: "8px 0" }}>
+                <span style={{ fontSize: 14, flex: 1 }}>1ª — no horário do post</span>
+                <span style={{ fontSize: 13, color: "var(--muted)" }}>Apagar:</span>
+                <DeleteMinSelect value={firstDeleteMin} onChange={setFirstDeleteMin} />
+              </div>
+              {repubRows.map((r, i) => (
+                <div key={i} className="row" style={{ margin: "8px 0" }}>
+                  <span style={{ fontSize: 14 }}>{i + 2}ª —</span>
+                  <select
+                    value={r.intervalMin}
+                    onChange={(e) => setRepubRows((rows) => rows.map((x, j) => j === i ? { ...x, intervalMin: Number(e.target.value) } : x))}
+                    style={{ width: "auto", margin: 0 }}
+                  >
+                    {INTERVAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                  <span style={{ fontSize: 13, color: "var(--muted)" }}>Apagar:</span>
+                  <DeleteMinSelect
+                    value={r.deleteMin}
+                    onChange={(v) => setRepubRows((rows) => rows.map((x, j) => j === i ? { ...x, deleteMin: v } : x))}
+                  />
+                  <button type="button" className="btn sec small" onClick={() => setRepubRows((rows) => rows.filter((_, j) => j !== i))}>Tirar este horário</button>
+                </div>
+              ))}
+              <button type="button" className="btn sec small" onClick={() => setRepubRows((rows) => [...rows, { intervalMin: 1440, deleteMin: 60 }])}>
+                + Adicionar horário
+              </button>
+              <div className="row" style={{ marginTop: 12 }}>
+                <span style={{ fontSize: 14 }}>Repetir</span>
+                <input type="number" min={2} max={20} value={repTimes} onChange={(e) => setRepTimes(Math.min(20, Math.max(2, Number(e.target.value) || 2)))} style={{ width: 80, margin: 0 }} />
+                <span style={{ fontSize: 14 }}>vezes a cada</span>
+                <select value={repInterval} onChange={(e) => setRepInterval(Number(e.target.value))} style={{ width: "auto", margin: 0 }}>
+                  {INTERVAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+                <button type="button" className="btn sec small" onClick={fillRepeat}>Preencher</button>
+              </div>
+              {timeline && (
+                <>
+                  <div className="timeline">{timeline.text}</div>
+                  <p className="helptext">{timeline.summary}</p>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="row">
+          <button type="button" className="btn sec" onClick={resetAll}>Limpar tudo</button>
+          <button type="button" className="btn sec" disabled={busy || uploading || !sel.length} onClick={() => submit(true)}>
+            {busy ? "Enviando…" : "Publicar Agora"}
+          </button>
+          <button
+            type="button" className="btn"
+            disabled={busy || uploading || !sel.length || (!useGrid && !when)}
+            onClick={() => submit(false)}
+          >
+            {busy ? "Agendando…" : "Agendar Post"}
+          </button>
+        </div>
+      </div>
+
+      <aside className="preview">
+        <h2>Preview da Publicação</h2>
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
+          <strong>{firstPage ? firstPage.name : "Sua Página"}</strong>
+          <span className="badge agendado">{postType.toUpperCase()}</span>
+        </div>
+        <p style={{ whiteSpace: "pre-wrap", margin: "0 0 12px", color: message ? "var(--text)" : "var(--muted)" }}>
+          {message || "Digite a legenda do seu post..."}
+        </p>
+        {previewUrls.length === 0 && mediaUrls.length === 0 ? (
+          <div className="empty">Nenhuma mídia selecionada</div>
+        ) : (
+          <>
+            {(previewUrls[0] || mediaUrls[0]) && (
+              (previewUrls[0] || mediaUrls[0]).match(/\.(mp4|webm|mov)(\?|$)/i)
+                ? <video className="preview-media" src={previewUrls[0] || mediaUrls[0]} muted playsInline preload="metadata" />
+                : <img className="preview-media" src={previewUrls[0] || mediaUrls[0]} alt="Prévia da mídia" />
+            )}
+            {(previewUrls.length > 1 ? previewUrls : mediaUrls).length > 1 && (
+              <div className="preview-grid">
+                {(previewUrls.length > 1 ? previewUrls : mediaUrls).slice(1).map((u, i) => (
+                  u.match(/\.(mp4|webm|mov)(\?|$)/i)
+                    ? <video key={i} className="preview-media" src={u} muted playsInline preload="metadata" />
+                    : <img key={i} className="preview-media" src={u} alt="Prévia da mídia" />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {link && <p className="mono" style={{ marginTop: 10 }}>🔗 {link}</p>}
+        {firstComment && (
+          <div style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+            <label>1º COMENTÁRIO</label>
+            <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{firstComment}</p>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+// ---------- EM LOTE ----------
+function BatchTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; accounts: any[] }) {
+  const [sel, setSel] = useState<number[]>([]);
+  const [postType, setPostType] = useState("feed");
+  const [items, setItems] = useState<BatchItem[]>([]);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [start, setStart] = useState(plusHour());
+  const [intervalMin, setIntervalMin] = useState(60);
   const [msg, setMsg] = useState<any>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    api("/api/accounts").then((d) => setPages(d.pages || []));
-    api("/api/groups").then((d) => setGroups(d.groups || []));
-    api("/api/media").then((d) => setBlobOn(!!d.blobEnabled)).catch(() => setBlobOn(false));
-  }, []);
-
-  function toggle(id: number) { setSel((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]); }
-  function pickGroup(g: any) { setSel(g.pageIds || []); }
-
-  const totalMedia = countMedia(uploads.length, media);
-
-  async function onPickFiles(list: FileList | null) {
-    if (fileRef.current) fileRef.current.value = "";
-    if (!list || !list.length) return;
-    const files = Array.from(list);
-    setMediaMsg(null);
-    const err = validateUploadBatch(
-      files.map((f) => ({ name: f.name, size: f.size, type: f.type })),
-      totalMedia
-    );
-    if (err) { setMediaMsg({ tipo: "erro", texto: err }); return; }
-    setUploading(true);
-    try {
-      const novos: UploadedMedia[] = [];
-      for (const f of files) {
-        const blob = await upload(`posts/${f.name}`, f, {
-          access: "public",
-          handleUploadUrl: "/api/media/upload",
-        });
-        novos.push({ url: blob.url, name: f.name, kind: f.type.startsWith("video/") ? "video" : "image" });
-      }
-      setUploads((u) => [...u, ...novos]);
-      setMediaMsg({ tipo: "ok", texto: `${novos.length} arquivo(s) enviado(s). Eles já entram neste post.` });
-    } catch (e: any) {
-      setMediaMsg({ tipo: "erro", texto: e?.message || "Não foi possível enviar o arquivo. Tente novamente." });
-    }
-    setUploading(false);
-  }
-
-  function removeUpload(url: string) { setUploads((u) => u.filter((x) => x.url !== url)); }
+  const hasError = items.some((i) => i.status === "erro");
+  const ready = items.filter((i) => i.status === "enviado" && i.url);
 
   async function submit() {
     setBusy(true); setMsg(null);
-    const r = await api("/api/posts", { method: "POST", body: JSON.stringify({
-      pageIds: sel, message, link: link || undefined,
-      mediaUrls: combineMediaUrls(uploads.map((u) => u.url), media),
-      postType, scheduledAt: useGrid ? undefined : when, useGrid, gridCount,
-      firstComment: firstComment || undefined, firstCommentImage: firstCommentImage || undefined,
-      secondComment: secondComment || undefined, secondCommentDelayMinutes: secondComment ? secondDelay : undefined,
-      repeatEveryDays: repeatEveryDays || undefined, repeatUntil: repeatUntil || undefined, deleteAfterRepeat,
-    })});
+    const base = new Date(start).getTime();
+    const payloadItems = ready.map((it, i) => ({
+      message: it.caption,
+      mediaUrls: [it.url!],
+      scheduledAt: new Date(base + i * intervalMin * 60000).toISOString(),
+    }));
+    const r = await api("/api/posts", { method: "POST", body: JSON.stringify({ pageIds: sel, postType, items: payloadItems }) });
     setBusy(false);
-    if (r.ok) { setMsg({ tipo: "ok", texto: `${r.created.length} post(s) agendado(s)! Veja em Fila de Posts.` }); }
-    else setMsg({ tipo: "erro", texto: r.error });
+    if (r.ok) setMsg({ tipo: "ok", texto: `${r.created.length} post(s) agendado(s)! Veja em Fila de Posts.` });
+    else setMsg({ tipo: "erro", texto: r.error || "Não foi possível agendar o lote." });
+  }
+
+  return (
+    <div className="card">
+      {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
+      <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
+      <FormatSeg value={postType} onChange={setPostType} />
+      <BatchUploader onChange={setItems} onBusyChange={setBatchBusy} />
+      <div className="row" style={{ marginTop: 12 }}>
+        <div className="col">
+          <label>Data e hora do primeiro post</label>
+          <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+        </div>
+        <div className="col">
+          <label>Intervalo entre posts (minutos)</label>
+          <input type="number" min={0} value={intervalMin} onChange={(e) => setIntervalMin(Math.max(0, Number(e.target.value) || 0))} />
+        </div>
+      </div>
+      <button
+        type="button" className="btn"
+        disabled={busy || batchBusy || hasError || !sel.length || !ready.length || !start}
+        onClick={submit}
+      >
+        {busy ? "Agendando…" : `Agendar Lote (${ready.length} ${ready.length === 1 ? "post" : "posts"})`}
+      </button>
+      {hasError && <p className="helptext">Há arquivos com erro de envio — tente de novo ou remova o item para liberar o agendamento.</p>}
+    </div>
+  );
+}
+
+// ---------- VIA CSV ----------
+function CsvTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; accounts: any[] }) {
+  const [sel, setSel] = useState<number[]>([]);
+  const [postType, setPostType] = useState("feed");
+  const [parsed, setParsed] = useState<{ items: CsvPostItem[]; errors: string[] } | null>(null);
+  const [msg, setMsg] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function onFile(f: File | null) {
+    if (!f) return;
+    const text = await f.text();
+    setParsed(parseCsvPosts(text));
+    setMsg(null);
+  }
+
+  async function submit() {
+    if (!parsed) return;
+    setBusy(true); setMsg(null);
+    const items = parsed.items.map((it) => ({
+      message: it.message,
+      link: it.link,
+      mediaUrls: it.mediaUrls,
+      scheduledAt: it.scheduledAt || plusHourIso(),
+    }));
+    const r = await api("/api/posts", { method: "POST", body: JSON.stringify({ pageIds: sel, postType, items }) });
+    setBusy(false);
+    if (r.ok) setMsg({ tipo: "ok", texto: `${r.created.length} post(s) agendado(s)! Veja em Fila de Posts.` });
+    else setMsg({ tipo: "erro", texto: r.error || "Não foi possível importar o CSV." });
+  }
+  function plusHourIso() { return new Date(Date.now() + 3600000).toISOString(); }
+
+  return (
+    <div className="card">
+      {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
+      <h2>Importar posts via CSV</h2>
+      <p className="helptext">
+        Formato do arquivo: cabeçalho <span className="mono">legenda,link,midia,data_hora</span> — uma linha por post.
+        A coluna <span className="mono">data_hora</span> aceita <span className="mono">AAAA-MM-DD HH:MM</span> ou ISO;
+        <span className="mono"> midia</span> é uma URL única por linha. O separador pode ser vírgula ou ponto-e-vírgula
+        (detectado pelo cabeçalho). Linhas sem data_hora entram com o horário de daqui a 1 hora.
+      </p>
+      <input ref={fileRef} type="file" accept=".csv,text/csv" style={{ display: "none" }} onChange={(e) => { void onFile(e.target.files?.[0] || null); e.target.value = ""; }} />
+      <button type="button" className="btn sec" onClick={() => fileRef.current?.click()}>Escolher arquivo CSV</button>
+      {parsed && (
+        <div style={{ marginTop: 14 }}>
+          <p style={{ margin: "0 0 8px" }}>
+            <strong>{parsed.items.length}</strong> linha(s) válida(s)
+            {parsed.errors.length > 0 && <> · <strong>{parsed.errors.length}</strong> erro(s)/aviso(s)</>}
+          </p>
+          {parsed.errors.map((e, i) => <div key={i} className="alert aviso" style={{ marginBottom: 6 }}>{e}</div>)}
+          {parsed.items.length > 0 && (
+            <table>
+              <thead><tr><th>#</th><th>Legenda</th><th>Link</th><th>Mídia</th><th>Data/Hora</th></tr></thead>
+              <tbody>
+                {parsed.items.slice(0, 50).map((it, i) => (
+                  <tr key={i}>
+                    <td>{i + 1}</td>
+                    <td>{it.message ? (it.message.length > 60 ? it.message.slice(0, 60) + "…" : it.message) : "—"}</td>
+                    <td className="mono">{it.link || "—"}</td>
+                    <td className="mono">{it.mediaUrls[0] || "—"}</td>
+                    <td>{it.scheduledAt ? new Date(it.scheduledAt).toLocaleString("pt-BR") : "daqui a 1 hora"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+      <div style={{ marginTop: 14 }}>
+        <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
+        <FormatSeg value={postType} onChange={setPostType} />
+        <button type="button" className="btn" disabled={busy || !parsed || !parsed.items.length || !sel.length} onClick={submit}>
+          {busy ? "Importando…" : `Importar e Agendar (${parsed?.items.length || 0})`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- COMPARTILHAR ----------
+type ShareLink = {
+  link: string; caption: string; when: string;
+  delSel: string; delExact: string;
+  repubOn: boolean; repubInterval: number; repubTimes: number;
+};
+const newShareLink = (): ShareLink => ({
+  link: "", caption: "", when: plusHour(), delSel: "", delExact: "",
+  repubOn: false, repubInterval: 1440, repubTimes: 2,
+});
+
+const SHARE_INTERVALS: [string, string][] = [
+  ["10", "10 segundos"], ["20", "20 segundos"], ["30", "30 segundos"], ["45", "45 segundos"],
+  ["60", "1 minuto"], ["120", "2 minutos"], ["180", "3 minutos"], ["300", "5 minutos"],
+  ["600", "10 minutos"], ["900", "15 minutos"], ["1200", "20 minutos"], ["1800", "30 minutos"],
+  ["3600", "1 hora"], ["custom", "Personalizado"],
+];
+
+function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; accounts: any[] }) {
+  const [sel, setSel] = useState<number[]>([]);
+  const [intervalSel, setIntervalSel] = useState("10");
+  const [customMin, setCustomMin] = useState(0);
+  const [customSec, setCustomSec] = useState(30);
+  const [links, setLinks] = useState<ShareLink[]>([newShareLink()]);
+  const [msg, setMsg] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+
+  const valid = links.filter((l) => l.link.trim());
+  const shareIntervalSeconds = intervalSel === "custom" ? customMin * 60 + customSec : Number(intervalSel);
+
+  function patch(i: number, p: Partial<ShareLink>) {
+    setLinks((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
+  }
+
+  async function submit(publishNow: boolean) {
+    setBusy(true); setMsg(null);
+    const nowIso = new Date().toISOString();
+    const items = valid.map((l) => {
+      let republish: any;
+      if (l.repubOn && l.repubTimes > 0) {
+        const offsetsMinutes: number[] = [];
+        for (let k = 1; k <= l.repubTimes; k++) offsetsMinutes.push(l.repubInterval * k);
+        republish = { offsetsMinutes, deleteOffsetsMinutes: offsetsMinutes.map(() => null) };
+      }
+      return {
+        message: l.caption,
+        link: l.link.trim(),
+        mediaUrls: [],
+        scheduledAt: publishNow ? nowIso : (l.when ? new Date(l.when).toISOString() : nowIso),
+        deleteAfter: buildDeleteAfter(l.delSel, l.delExact),
+        republish,
+      };
+    });
+    const r = await api("/api/posts", { method: "POST", body: JSON.stringify({ pageIds: sel, postType: "feed", shareIntervalSeconds, items }) });
+    setBusy(false);
+    if (r.ok) setMsg({ tipo: "ok", texto: `${r.created.length} post(s) ${publishNow ? "publicado(s)" : "agendado(s)"}! Veja em Fila de Posts.` });
+    else setMsg({ tipo: "erro", texto: r.error || "Não foi possível salvar." });
   }
 
   return (
     <div>
-      <h1>Agendar Post</h1>
-      <p className="sub">Um post pode ir para várias Páginas e vários horários de uma vez (lote).</p>
       {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
+      <p className="sub">Apenas Facebook</p>
       <div className="card">
-        <h2>1 · Páginas</h2>
-        {pages.length === 0 && <div className="empty">Nenhuma Página conectada. Vá em Contas Conectadas primeiro.</div>}
-        {groups.length > 0 && <div className="row" style={{ marginBottom: 8 }}>
-          {groups.map((g: any) => <button key={g.id} className="btn sec small" onClick={() => pickGroup(g)}>Conjunto: {g.name}</button>)}
-        </div>}
-        {pages.map((p: any) => (
-          <label key={p.id} className="check"><input type="checkbox" checked={sel.includes(p.id)} onChange={() => toggle(p.id)} /> {p.name}</label>
-        ))}
-      </div>
-      <div className="card">
-        <h2>2 · Conteúdo</h2>
-        <label>Tipo</label>
-        <select value={postType} onChange={(e) => setPostType(e.target.value)}>
-          <option value="feed">Feed</option><option value="reels">Reels (vídeo)</option><option value="story">Story (imagem)</option>
+        <h2>Configurações Globais</h2>
+        <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
+        <label>Intervalo entre páginas</label>
+        <select value={intervalSel} onChange={(e) => setIntervalSel(e.target.value)}>
+          {SHARE_INTERVALS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <label>Texto do post</label>
-        <textarea rows={4} value={message} onChange={(e) => setMessage(e.target.value)} />
-        <label>Link (opcional)</label>
-        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" />
-        <label>Mídias — da galeria do celular ou por link (1 a {MAX_MEDIA_PER_POST}, foto ou vídeo)</label>
-        {blobOn === false ? (
-          <div className="alert aviso" style={{ marginTop: 4 }}>
-            Envio da galeria ainda não ativado — falta conectar o armazenamento de arquivos na Vercel.
-            Por enquanto, cole os links das mídias no campo abaixo.
+        {intervalSel === "custom" && (
+          <div className="row">
+            <div className="col"><label>Min</label><input type="number" min={0} value={customMin} onChange={(e) => setCustomMin(Math.max(0, Number(e.target.value) || 0))} /></div>
+            <div className="col"><label>Seg</label><input type="number" min={0} max={59} value={customSec} onChange={(e) => setCustomSec(Math.min(59, Math.max(0, Number(e.target.value) || 0)))} /></div>
           </div>
-        ) : (
-          <>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*,video/*"
-              multiple
-              style={{ display: "none" }}
-              onChange={(e) => onPickFiles(e.target.files)}
-            />
-            <button
-              type="button"
-              className="uploadbtn"
-              disabled={uploading || blobOn === null}
-              onClick={() => fileRef.current?.click()}
-            >
-              {uploading ? "Enviando arquivos…" : "Escolher da galeria do celular"}
-            </button>
-            <p className="sub" style={{ margin: "0 0 6px" }}>
-              Fotos e vídeos do seu aparelho, até {MAX_FILE_MB} MB por arquivo. Dá para misturar com os links abaixo.
-            </p>
-          </>
         )}
-        {mediaMsg && <div className={`alert ${mediaMsg.tipo}`}>{mediaMsg.texto}</div>}
-        {uploads.length > 0 && (
-          <div className="mediagrid">
-            {uploads.map((u) => (
-              <div key={u.url} className="mediathumb">
-                {u.kind === "video"
-                  ? <video src={u.url} muted playsInline preload="metadata" />
-                  : <img src={u.url} alt={u.name} />}
-                <button type="button" className="mremove" title="Remover" onClick={() => removeUpload(u.url)}>×</button>
-                <div className="mname">{u.name}</div>
+      </div>
+      {links.map((l, i) => (
+        <div key={i} className="card">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2 style={{ margin: 0 }}>Link #{i + 1}</h2>
+            {links.length > 1 && <button type="button" className="btn danger small" onClick={() => setLinks((ls) => ls.filter((_, j) => j !== i))}>Remover link</button>}
+          </div>
+          <label>LINK PARA COMPARTILHAR</label>
+          <input value={l.link} onChange={(e) => patch(i, { link: e.target.value })} placeholder="Cole o link do post..." />
+          <label>LEGENDA</label>
+          <textarea rows={2} value={l.caption} onChange={(e) => patch(i, { caption: e.target.value })} placeholder="Escreva a legenda do compartilhamento..." />
+          <label>DATA E HORA</label>
+          <input type="datetime-local" value={l.when} onChange={(e) => patch(i, { when: e.target.value })} />
+          <label>AGENDAR EXCLUSÃO</label>
+          <select value={l.delSel} onChange={(e) => patch(i, { delSel: e.target.value })}>{DELETE_DAY_SELECT}</select>
+          {l.delSel === "exata" && <input type="datetime-local" value={l.delExact} onChange={(e) => patch(i, { delExact: e.target.value })} />}
+          <Toggle checked={l.repubOn} onChange={(v) => patch(i, { repubOn: v })} label="PUBLICAR DE NOVO" />
+          {l.repubOn && (
+            <div className="row">
+              <div className="col">
+                <label>Intervalo</label>
+                <select value={l.repubInterval} onChange={(e) => patch(i, { repubInterval: Number(e.target.value) })}>
+                  {INTERVAL_OPTIONS.map(([v, lab]) => <option key={v} value={v}>{lab}</option>)}
+                </select>
+              </div>
+              <div className="col">
+                <label>Vezes</label>
+                <input type="number" min={1} max={20} value={l.repubTimes} onChange={(e) => patch(i, { repubTimes: Math.min(20, Math.max(1, Number(e.target.value) || 1)) })} />
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+      <div className="row">
+        <button type="button" className="btn sec" onClick={() => setLinks((ls) => [...ls, newShareLink()])}>+ Adicionar Link</button>
+        <button type="button" className="btn sec" disabled={busy || !sel.length || !valid.length} onClick={() => submit(true)}>
+          {busy ? "Enviando…" : "Publicar Agora"}
+        </button>
+        <button type="button" className="btn" disabled={busy || !sel.length || !valid.length} onClick={() => submit(false)}>
+          {busy ? "Agendando…" : `Agendar Todos (${valid.length})`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- PÁGINA ----------
+export default function Agendar() {
+  const [pages, setPages] = useState<any[]>([]);
+  const [groups, setGroups] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [tab, setTab] = useState<"unico" | "lote" | "csv" | "compartilhar">("unico");
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [applyTpl, setApplyTpl] = useState<{ message: string; firstComment: string; nonce: number } | null>(null);
+  const [tplMsg, setTplMsg] = useState<any>(null);
+  const singleState = useRef({ message: "", firstComment: "" });
+  const onSingleState = useCallback((message: string, firstComment: string) => {
+    singleState.current = { message, firstComment };
+  }, []);
+
+  useEffect(() => {
+    api("/api/accounts").then((d) => { setPages(d.pages || []); setAccounts(d.accounts || []); });
+    api("/api/groups").then((d) => setGroups(d.groups || []));
+  }, []);
+
+  async function openTemplates() {
+    setTplMsg(null);
+    const d = await api("/api/templates");
+    setTemplates(d.templates || []);
+    setShowTemplates(true);
+  }
+
+  async function saveTemplate() {
+    const { message, firstComment } = singleState.current;
+    if (!message && !firstComment) { setTplMsg({ tipo: "erro", texto: "Escreva a legenda (ou o 1º comentário) antes de salvar o modelo." }); setShowTemplates(true); return; }
+    const name = prompt("Nome do modelo:");
+    if (!name) return;
+    const r = await api("/api/templates", { method: "POST", body: JSON.stringify({ name, message, firstComment }) });
+    if (r.ok) { setTplMsg({ tipo: "ok", texto: "Modelo salvo!" }); const d = await api("/api/templates"); setTemplates(d.templates || []); setShowTemplates(true); }
+    else { setTplMsg({ tipo: "erro", texto: r.error || "Não foi possível salvar o modelo." }); setShowTemplates(true); }
+  }
+
+  async function deleteTemplate(id: number) {
+    await api("/api/templates", { method: "POST", body: JSON.stringify({ deleteId: id }) });
+    const d = await api("/api/templates");
+    setTemplates(d.templates || []);
+  }
+
+  return (
+    <div>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h1>Agendar Post</h1>
+        <div className="row">
+          <button type="button" className="btn sec small" onClick={openTemplates}>Modelos</button>
+          <button type="button" className="btn sec small" onClick={saveTemplate}>Salvar modelo</button>
+        </div>
+      </div>
+      <div className="tabs">
+        <button type="button" className={`tab${tab === "unico" ? " active" : ""}`} onClick={() => setTab("unico")}>Post Único</button>
+        <button type="button" className={`tab${tab === "lote" ? " active" : ""}`} onClick={() => setTab("lote")}>Em Lote</button>
+        <button type="button" className={`tab${tab === "csv" ? " active" : ""}`} onClick={() => setTab("csv")}>Via CSV</button>
+        <button type="button" className={`tab${tab === "compartilhar" ? " active" : ""}`} onClick={() => setTab("compartilhar")}>Compartilhar</button>
+      </div>
+
+      {tab === "unico" && <SinglePost pages={pages} groups={groups} accounts={accounts} applyTpl={applyTpl} onStateChange={onSingleState} />}
+      {tab === "lote" && <BatchTab pages={pages} groups={groups} accounts={accounts} />}
+      {tab === "csv" && <CsvTab pages={pages} groups={groups} accounts={accounts} />}
+      {tab === "compartilhar" && <ShareTab pages={pages} groups={groups} accounts={accounts} />}
+
+      {showTemplates && (
+        <div className="modal-backdrop" onClick={() => setShowTemplates(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <h2 style={{ margin: 0 }}>Modelos</h2>
+              <button type="button" className="btn sec small" onClick={() => setShowTemplates(false)}>Fechar</button>
+            </div>
+            {tplMsg && <div className={`alert ${tplMsg.tipo}`} style={{ marginTop: 12 }}>{tplMsg.texto}</div>}
+            {templates.length === 0 && <div className="empty" style={{ marginTop: 12 }}>Nenhum modelo salvo ainda. Escreva uma legenda e clique em “Salvar modelo”.</div>}
+            {templates.map((t) => (
+              <div key={t.id} className="batchitem" style={{ marginTop: 10 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <strong>{t.name}</strong>
+                  <p style={{ margin: "4px 0", whiteSpace: "pre-wrap", color: "var(--muted)", fontSize: 13 }}>
+                    {t.message ? (t.message.length > 120 ? t.message.slice(0, 120) + "…" : t.message) : "(sem legenda)"}
+                  </p>
+                  <div className="row">
+                    <button
+                      type="button" className="btn small"
+                      onClick={() => { setApplyTpl({ message: t.message || "", firstComment: t.firstComment || "", nonce: Date.now() }); setTab("unico"); setShowTemplates(false); }}
+                    >
+                      Aplicar
+                    </button>
+                    <button type="button" className="btn danger small" onClick={() => deleteTemplate(t.id)}>Apagar</button>
+                  </div>
+                </div>
               </div>
             ))}
           </div>
-        )}
-        <label>Links de mídia — uma URL por linha</label>
-        <textarea rows={3} value={media} onChange={(e) => setMedia(e.target.value)} placeholder={"https://…/foto1.jpg\nhttps://…/foto2.jpg"} />
-        <p className="sub" style={{ margin: 0 }}>{totalMedia} de {MAX_MEDIA_PER_POST} mídias neste post.</p>
-      </div>
-      <div className="card">
-        <h2>3 · Horário</h2>
-        <label className="check"><input type="checkbox" checked={useGrid} onChange={(e) => setUseGrid(e.target.checked)} /> Usar a grade de horários (definida em Configurações)</label>
-        {useGrid ? (
-          <div><label>Quantos posts gerar na grade</label><input type="number" min={1} max={30} value={gridCount} onChange={(e) => setGridCount(Number(e.target.value))} /></div>
-        ) : (
-          <div><label>Data e hora</label><input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></div>
-        )}
-      </div>
-      <div className="card">
-        <h2>4 · Comentários automáticos</h2>
-        <label>Primeiro comentário (logo após publicar)</label>
-        <textarea rows={2} value={firstComment} onChange={(e) => setFirstComment(e.target.value)} />
-        <label>Imagem do primeiro comentário (URL, opcional)</label>
-        <input value={firstCommentImage} onChange={(e) => setFirstCommentImage(e.target.value)} />
-        <label>Segundo comentário (opcional)</label>
-        <textarea rows={2} value={secondComment} onChange={(e) => setSecondComment(e.target.value)} />
-        <label>Publicar o 2º comentário após (minutos)</label>
-        <input type="number" min={1} value={secondDelay} onChange={(e) => setSecondDelay(Number(e.target.value))} />
-      </div>
-      <div className="card">
-        <h2>5 · Repetir post</h2>
-        <div className="row">
-          <div className="col"><label>Repetir a cada (dias) — 0 = não repetir</label><input type="number" min={0} value={repeatEveryDays} onChange={(e) => setRepeatEveryDays(Number(e.target.value))} /></div>
-          <div className="col"><label>Repetir até</label><input type="date" value={repeatUntil} onChange={(e) => setRepeatUntil(e.target.value)} /></div>
         </div>
-        <label className="check"><input type="checkbox" checked={deleteAfterRepeat} onChange={(e) => setDeleteAfterRepeat(e.target.checked)} /> Excluir o post anterior do Facebook ao repetir</label>
-      </div>
-      <button className="btn" disabled={busy || uploading || !sel.length} onClick={submit}>{busy ? "Agendando…" : "Agendar post"}</button>
+      )}
     </div>
   );
 }

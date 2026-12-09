@@ -2,38 +2,38 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
-// Menu organizado em grupos (mesma organização do painel):
-// Início · Publicar · Páginas · Ferramentas · Sistema.
+// Menu nos grupos/ordem do SocialSuite:
+// PRINCIPAL · PUBLICAÇÕES · GERENCIAR · SISTEMA.
 const GROUPS: { title: string; links: [string, string][] }[] = [
-  { title: "Início", links: [["/", "Dashboard"]] },
   {
-    title: "Publicar",
+    title: "PRINCIPAL",
     links: [
-      ["/agendar", "Agendar Post"],
-      ["/fila", "Fila de Posts"],
-      ["/calendario", "Calendário"],
-    ],
-  },
-  {
-    title: "Páginas",
-    links: [
-      ["/contas", "Contas Conectadas"],
-      ["/paginas", "Páginas e Conjuntos"],
+      ["/", "Dashboard"],
       ["/inbox", "Caixa de Entrada"],
     ],
   },
   {
-    title: "Ferramentas",
+    title: "PUBLICAÇÕES",
     links: [
-      ["/links", "Encurtador de Links"],
-      ["/bio", "Link na Bio"],
+      ["/agendar", "Agendar Post"],
+      ["/fila", "Fila de Posts"],
+      ["/calendario", "Calendário"],
       ["/insights", "Insights"],
     ],
   },
   {
-    title: "Sistema",
+    title: "GERENCIAR",
     links: [
+      ["/contas", "Contas Conectadas"],
+      ["/paginas", "Páginas"],
       ["/respostas", "Central de Respostas"],
+      ["/links", "Encurtador de Links"],
+      ["/bio", "Link na Bio"],
+    ],
+  },
+  {
+    title: "SISTEMA",
+    links: [
       ["/guia", "Guia da API Meta"],
       ["/configuracoes", "Configurações"],
     ],
