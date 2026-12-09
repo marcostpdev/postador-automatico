@@ -23,11 +23,19 @@ export const SERVER_UPLOAD_MAX_MB = 4;
 // accept do <input type="file">: além de image/* e video/*, as extensões
 // explícitas ajudam os seletores de arquivo (principalmente Android) a
 // enxergar .webp/.mp4 que às vezes vêm sem MIME confiável.
-export const ACCEPT_ATTR = "image/*,video/*,.jpg,.jpeg,.png,.webp,.gif,.mp4,.mov,.webm";
+// TODOS os formatos de imagem entram: jpg, jpeg, png, webp, gif, avif,
+// bmp e svg — e os vídeos mp4, m4v, mov e webm. Nada de recusar imagem
+// por formato.
+export const ACCEPT_ATTR =
+  "image/*,video/*,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp,.svg,.mp4,.m4v,.mov,.webm";
 
 // Extensão → MIME, para arquivos cujo navegador não informa o tipo
 // (type vazio ou application/octet-stream — acontece com .webp em alguns
 // aparelhos). Sem isso, a validação e o Blob recusariam um arquivo válido.
+// Nota sobre SVG: ele é aceito como imagem; scripts dentro de um SVG NÃO
+// executam quando a imagem é exibida via <img> (prévia do painel e post),
+// e o arquivo fica hospedado no domínio separado do Blob — por isso o
+// aceite é seguro neste fluxo.
 export const EXT_CONTENT_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -66,11 +74,26 @@ export function canUseServerFallback(size: number): boolean {
   return size > 0 && size <= SERVER_UPLOAD_MAX_BYTES;
 }
 
+// Token de leitura/escrita do Vercel Blob.
+// O store ATUAL ("postador-midia-public") é PÚBLICO e foi conectado com o
+// prefixo PUBLIC_BLOB, então o token dele chega como
+// PUBLIC_BLOB_READ_WRITE_TOKEN. O store antigo era privado e o código
+// enviando com acesso público falhava ("Cannot use public access on a
+// private store") — por isso o token novo tem PRIORIDADE e
+// BLOB_READ_WRITE_TOKEN fica só como reserva (fallback).
+// As chamadas do SDK (put, handleUpload) recebem este token
+// EXPLICITAMENTE, porque por padrão elas só enxergam BLOB_READ_WRITE_TOKEN.
+export function blobReadWriteToken(
+  env: Record<string, string | undefined> = process.env
+): string | undefined {
+  return env.PUBLIC_BLOB_READ_WRITE_TOKEN || env.BLOB_READ_WRITE_TOKEN || undefined;
+}
+
 // O armazenamento de arquivos (Vercel Blob) está conectado?
-// Sem BLOB_READ_WRITE_TOKEN, a área de upload da galeria fica desativada
+// Sem nenhum token, a área de upload da galeria fica desativada
 // com aviso — e o campo de URLs continua funcionando normalmente.
 export function blobStorageEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return !!env.BLOB_READ_WRITE_TOKEN;
+  return !!blobReadWriteToken(env);
 }
 
 export type UploadCandidate = { name: string; size: number; type: string };

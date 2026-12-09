@@ -1,6 +1,7 @@
 import { put } from "@vercel/blob";
 import { requireAuth } from "@/lib/auth";
 import {
+  blobReadWriteToken,
   blobStorageEnabled,
   contentTypeForFile,
   validateUploadFile,
@@ -57,6 +58,10 @@ export async function POST(req: Request): Promise<Response> {
       access: "public",
       addRandomSuffix: true,
       contentType: contentTypeForFile(file.name, file.type),
+      // Token explícito do store público (PUBLIC_BLOB_READ_WRITE_TOKEN,
+      // fallback BLOB_READ_WRITE_TOKEN) — o put() por padrão só enxerga
+      // BLOB_READ_WRITE_TOKEN, que é o store privado antigo.
+      token: blobReadWriteToken(),
     });
     return Response.json({ ok: true, url: blob.url });
   } catch (e: any) {

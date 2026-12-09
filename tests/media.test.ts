@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
+  ACCEPT_ATTR,
   MAX_FILE_BYTES,
   MAX_MEDIA_PER_POST,
   SERVER_UPLOAD_MAX_BYTES,
+  blobReadWriteToken,
   blobStorageEnabled,
   canUseServerFallback,
   contentTypeForFile,
@@ -98,9 +100,43 @@ describe("mídias da galeria (Vercel Blob)", () => {
     expect(canUseServerFallback(0)).toBe(false);
   });
 
+  it("aceita TODOS os formatos de imagem e vídeo, inclusive sem MIME", () => {
+    const imagens = ["jpg", "jpeg", "png", "webp", "gif", "avif", "bmp", "svg"];
+    const videos = ["mp4", "m4v", "mov", "webm"];
+    for (const ext of [...imagens, ...videos]) {
+      expect(validateUploadFile({ name: `arquivo.${ext}`, size: 500_000, type: "" })).toBeNull();
+      expect(validateUploadFile({ name: `arquivo.${ext}`, size: 500_000, type: "application/octet-stream" })).toBeNull();
+      expect(isMediaFile(`arquivo.${ext}`, "")).toBe(true);
+    }
+    expect(contentTypeForFile("a.avif", "")).toBe("image/avif");
+    expect(contentTypeForFile("a.bmp", "")).toBe("image/bmp");
+    expect(contentTypeForFile("a.svg", "")).toBe("image/svg+xml");
+    expect(contentTypeForFile("a.gif", "")).toBe("image/gif");
+    expect(contentTypeForFile("a.mov", "")).toBe("video/quicktime");
+    expect(contentTypeForFile("a.webm", "")).toBe("video/webm");
+    // O accept do input anuncia todos os formatos:
+    for (const ext of [...imagens, ...videos]) {
+      expect(ACCEPT_ATTR).toContain(`.${ext}`);
+    }
+  });
+
   it("blobStorageEnabled reflete a presença do token (sem expor valor)", () => {
     expect(blobStorageEnabled({})).toBe(false);
     expect(blobStorageEnabled({ BLOB_READ_WRITE_TOKEN: "" })).toBe(false);
     expect(blobStorageEnabled({ BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_exemplo" })).toBe(true);
+    expect(blobStorageEnabled({ PUBLIC_BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_publico" })).toBe(true);
+  });
+
+  it("token do Blob: PUBLIC_BLOB_READ_WRITE_TOKEN tem prioridade, com fallback", () => {
+    expect(blobReadWriteToken({})).toBeUndefined();
+    expect(blobReadWriteToken({ BLOB_READ_WRITE_TOKEN: "antigo" })).toBe("antigo");
+    expect(blobReadWriteToken({ PUBLIC_BLOB_READ_WRITE_TOKEN: "novo" })).toBe("novo");
+    expect(
+      blobReadWriteToken({ PUBLIC_BLOB_READ_WRITE_TOKEN: "novo", BLOB_READ_WRITE_TOKEN: "antigo" })
+    ).toBe("novo");
+    // PUBLIC vazio cai para o fallback:
+    expect(
+      blobReadWriteToken({ PUBLIC_BLOB_READ_WRITE_TOKEN: "", BLOB_READ_WRITE_TOKEN: "antigo" })
+    ).toBe("antigo");
   });
 });

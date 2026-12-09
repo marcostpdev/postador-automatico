@@ -5,7 +5,7 @@ export default function MinhaBio() {
   const [data, setData] = useState<any>(null);
   useEffect(() => { fetch("/api/bio?public=1").then((r) => r.json()).then(setData).catch(() => setData({ links: [] })); }, []);
   if (!data) return <div style={{ padding: 40, textAlign: "center" }}>Carregando…</div>;
-  const bg = data.colorBg || "#0e0b1e";
+  const bg = data.colorBg || "#ffffff";
   const primary = data.colorPrimary || "#6d28d9";
   return (
     <div style={{ minHeight:"100vh", background:bg, padding:"40px 20px" }}>

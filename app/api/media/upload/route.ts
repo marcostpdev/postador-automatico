@@ -1,6 +1,6 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { isAuthenticated } from "@/lib/auth";
-import { blobStorageEnabled, MAX_FILE_BYTES } from "@/lib/media";
+import { blobReadWriteToken, blobStorageEnabled, MAX_FILE_BYTES } from "@/lib/media";
 
 // Token de upload da galeria (Agendar Post).
 // O navegador sobe o arquivo DIRETO para o Vercel Blob usando um token de
@@ -26,6 +26,11 @@ export async function POST(req: Request): Promise<Response> {
     const result = await handleUpload({
       body,
       request: req,
+      // Token explícito: o store público atual usa PUBLIC_BLOB_READ_WRITE_TOKEN
+      // (com fallback p/ BLOB_READ_WRITE_TOKEN). Sem isto, o SDK leria só a
+      // variável padrão e miraria o store privado antigo, onde o acesso
+      // público é recusado ("Cannot use public access on a private store").
+      token: blobReadWriteToken(),
       onBeforeGenerateToken: async () => {
         if (!(await isAuthenticated())) {
           throw new Error("Não autenticado. Faça login no painel para enviar arquivos.");

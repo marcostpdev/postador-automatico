@@ -136,8 +136,9 @@ export default function BatchUploader({
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
       >
-        <div className="dz-title">Arraste ou clique para escolher</div>
-        <div className="dz-sub">Imagens (.jpg, .png, .webp) ou Vídeos (.mp4) — até {MAX_FILE_MB} MB por arquivo. Cada arquivo vira um post.</div>
+        <div className="dz-icon" aria-hidden>🖼️</div>
+        <div className="dz-title">Arraste os arquivos aqui ou clique para fazer upload</div>
+        <div className="dz-sub">Imagens (jpg, png, webp, gif, avif, bmp, svg) ou Vídeos (mp4, mov, webm) — até {MAX_FILE_MB} MB por arquivo. Cada arquivo vira um post.</div>
       </div>
       {err && <div className="alert erro">{err}</div>}
       {items.length > 0 && (

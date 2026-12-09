@@ -63,12 +63,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <nav key={g.title} className="navgroup" aria-label={g.title}>
             <div className="navgroup-title">{g.title}</div>
             {g.links.map(([href, label]) => (
-              <a key={href} className="navlink" href={href} style={path === href ? { background: "var(--card2)", fontWeight: 700 } : undefined}>{label}</a>
+              <a key={href} className={`navlink${path === href ? " active" : ""}`} href={href}>{label}</a>
             ))}
           </nav>
         ))}
         <div style={{ marginTop: "auto" }}>
-          <button className="btn sec small" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; }}>Sair</button>
+          <div className="sidebar-user">
+            <span className="avatarini">M</span>
+            <div className="who">
+              <strong>Minha conta</strong>
+              <span>Postador Automático</span>
+            </div>
+          </div>
+          <div style={{ padding: "10px 8px 0" }}>
+            <button className="btn sec small" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; }}>Sair</button>
+          </div>
         </div>
       </aside>
       <main className="main">{children}</main>

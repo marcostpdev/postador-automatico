@@ -196,8 +196,14 @@ export default function MediaUploader({
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
       >
-        <div className="dz-title">Clique ou arraste</div>
-        <div className="dz-sub">Imagens (.jpg, .png, .webp) ou Vídeos (.mp4) — até {MAX_FILE_MB} MB por arquivo, máx. {max} por post</div>
+        <div className="dz-icon" aria-hidden>🖼️</div>
+        <div className="dz-title">Arraste os arquivos aqui ou clique para fazer upload</div>
+        {singleMode ? (
+          <div className="dz-sub">Selecione 1 foto para anexar ao comentário</div>
+        ) : (
+          <div className="dz-sub">Selecione 1 ou até {max} fotos/vídeos para criar um <a href="#carrossel" onClick={(e) => e.preventDefault()}>Carrossel / Álbum</a></div>
+        )}
+        <div className="dz-sub">Todos os formatos de imagem (jpg, png, webp, gif, avif, bmp, svg) e vídeos (mp4, mov, webm) — até {MAX_FILE_MB} MB por arquivo</div>
         <button
           type="button"
           className="btn sec small"

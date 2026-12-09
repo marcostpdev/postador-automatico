@@ -83,14 +83,16 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 }
 
 function FormatSeg({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  // Igual ao print do SocialSuite: FORMATO é um select, com o Feed como
+  // "Post de Feed Normal" e Reels/Story como equivalentes no mesmo select.
   return (
     <>
-      <label>FORMATO DA PUBLICAÇÃO</label>
-      <div className="segbtns">
-        {[["feed", "Feed"], ["reels", "Reels"], ["story", "Story"]].map(([v, l]) => (
-          <button key={v} type="button" className={`segbtn${value === v ? " active" : ""}`} onClick={() => onChange(v)}>{l}</button>
-        ))}
-      </div>
+      <label>FORMATO</label>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="feed">📁 Post de Feed Normal</option>
+        <option value="reels">🎬 Post de Reels</option>
+        <option value="story">📱 Post de Story</option>
+      </select>
     </>
   );
 }
@@ -123,7 +125,8 @@ function SinglePost({
   const [when, setWhen] = useState(initialDate ? `${initialDate}T09:00` : plusHour());
   const [useGrid, setUseGrid] = useState(false);
   const [gridCount, setGridCount] = useState(1);
-  const [delOn, setDelOn] = useState(false);
+  const [showOptions, setShowOptions] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [delSel, setDelSel] = useState("");
   const [delExact, setDelExact] = useState("");
   const [link, setLink] = useState("");
@@ -173,7 +176,7 @@ function SinglePost({
     setSel([]); setPostType("feed"); setMessage(""); setMediaUrls([]); setPreviewUrls([]);
     setFirstComment(""); setFirstCommentImage([]); setShowSecond(false); setSecondComment("");
     setSecondDelay(60); setWhen(plusHour()); setUseGrid(false); setGridCount(1);
-    setDelOn(false); setDelSel(""); setDelExact(""); setLink("");
+    setDelSel(""); setDelExact(""); setLink("");
     setRepubOn(false); setFirstDeleteMin(60); setRepubRows([]);
     setMediaKey((k) => k + 1);
   }
@@ -194,7 +197,9 @@ function SinglePost({
         for (const r of repubRows) { acc += r.intervalMin; offsetsMinutes.push(acc); deleteOffsetsMinutes.push(r.deleteMin); }
         republish = { offsetsMinutes, deleteOffsetsMinutes };
       }
-    } else if (delOn) {
+    } else {
+      // EXCLUIR POST: o select fica sempre visível nas Opções (igual ao
+      // print); "Não apagar automaticamente" = valor vazio = sem exclusão.
       deleteAfter = buildDeleteAfter(delSel, delExact);
     }
     return {
@@ -272,26 +277,13 @@ function SinglePost({
       <div>
         {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
         <div className="card">
+          <label>ONDE VOCÊ QUER PUBLICAR?</label>
           <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
           <FormatSeg value={postType} onChange={setPostType} />
-          <label>LEGENDA DO POST</label>
-          <textarea
-            ref={msgRef}
-            rows={5}
-            placeholder="Digite a legenda do seu post..."
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-          <div className="charcount">{message.length} caracteres</div>
-          <div className="row" style={{ marginBottom: 10 }}>
-            <EmojiButton textareaRef={msgRef} value={message} onChange={setMessage} />
-            <button type="button" className="btn sec small" onClick={() => insertInMessage("[Olá|Oi]", true)}>Spintax</button>
-            <button type="button" className="btn sec small" onClick={() => insertInMessage("{nome}")}>{"{Nome}"}</button>
-          </div>
-          <Toggle checked={keep} onChange={toggleKeep} label="Manter legenda e comentário" />
-          <p className="helptext">Ligado: a legenda e o 1º comentário continuam preenchidos após publicar/agendar (só o F5 zera).</p>
+          <label style={{ display: "block", marginTop: 4 }}>COMPARTILHAR LINK (Opcional — apenas Facebook)</label>
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Cole o link aqui (ex: https://facebook.com/post/...)" />
 
-          <label>MÍDIA</label>
+          <label>MÍDIA (FOTOS OU VÍDEOS)</label>
           <MediaUploader
             key={`media-${mediaKey}`}
             value={mediaUrls}
@@ -299,6 +291,27 @@ function SinglePost({
             onBusyChange={setMediaBusy}
             onPreviewChange={setPreviewUrls}
           />
+
+          <div className="options-head" style={{ marginTop: 14 }}>
+            <label style={{ margin: 0 }}>LEGENDA DO POST</label>
+            <button type="button" onClick={() => setExpanded((x) => !x)}>{expanded ? "Recolher" : "↗ Expandir (Ver Tudo)"}</button>
+          </div>
+          <textarea
+            ref={msgRef}
+            className="captionarea"
+            rows={expanded ? 16 : 5}
+            placeholder="O que você quer compartilhar hoje? (Cole um link para gerar a prévia automaticamente)"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+          <div className="captionbar">
+            <EmojiButton textareaRef={msgRef} value={message} onChange={setMessage} label="😊" />
+            <button type="button" className="btn sec small" title="Inserir #" onClick={() => insertInMessage("#")}>#</button>
+            <button type="button" className="btn sec small" onClick={() => insertInMessage("[Olá|Oi]", true)}>Spintax</button>
+            <button type="button" className="btn sec small" onClick={() => insertInMessage("{nome}")}>{"{Nome}"}</button>
+            <span className="spacer" />
+            <span className="charcount">{message.length} caractere{message.length === 1 ? "" : "s"}</span>
+          </div>
 
           <label style={{ marginTop: 14, display: "block" }}>Primeiro Comentário (Opcional)</label>
           <textarea
@@ -351,12 +364,14 @@ function SinglePost({
         </div>
 
         <div className="card">
-          <h2>Opções</h2>
-          <label>DATA E HORA</label>
-          <label className="check">
-            <input type="checkbox" checked={useGrid} onChange={(e) => setUseGrid(e.target.checked)} />
-            Usar Grade de Horários
-          </label>
+          <div className="options-head">
+            <h2 style={{ margin: 0 }}>Opções do post</h2>
+            <button type="button" onClick={() => setShowOptions((o) => !o)}>{showOptions ? "Esconder" : "Mostrar"}</button>
+          </div>
+          {showOptions && (
+          <div style={{ marginTop: 12 }}>
+          <Toggle checked={useGrid} onChange={setUseGrid} label="Usar Grade de Horários" />
+          <label style={{ display: "block", marginTop: 10 }}>AGENDAR POST</label>
           {useGrid ? (
             <>
               <label>Quantidade de posts na grade</label>
@@ -366,18 +381,20 @@ function SinglePost({
             <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
           )}
 
-          <Toggle checked={delOn} onChange={setDelOn} label="AGENDAR EXCLUSÃO DO POST?" />
-          {delOn && (
-            <>
-              <select value={delSel} onChange={(e) => setDelSel(e.target.value)}>{DELETE_DAY_SELECT}</select>
-              {delSel === "exata" && <input type="datetime-local" value={delExact} onChange={(e) => setDelExact(e.target.value)} />}
-            </>
-          )}
+          <Toggle checked={keep} onChange={toggleKeep} label="Manter legenda e comentário" />
+          <p className="helptext">Ligado: a legenda e o 1º comentário continuam preenchidos após publicar/agendar (só o F5 zera).</p>
 
-          <label style={{ display: "block", marginTop: 12 }}>COMPARTILHAR LINK (Opcional — apenas Facebook)</label>
-          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://..." />
+          <label style={{ display: "block", marginTop: 10 }}>EXCLUIR POST</label>
+          <select value={delSel} onChange={(e) => setDelSel(e.target.value)}>{DELETE_DAY_SELECT}</select>
+          {delSel === "exata" && <input type="datetime-local" value={delExact} onChange={(e) => setDelExact(e.target.value)} />}
 
-          <Toggle checked={repubOn} onChange={setRepubOn} label="PUBLICAR DE NOVO" />
+          <div style={{ marginTop: 14 }}>
+            <span className="badge novo">NOVO</span>
+            <div style={{ marginTop: 6 }}>
+              <Toggle checked={repubOn} onChange={setRepubOn} label="PUBLICAR DE NOVO" />
+            </div>
+            <p className="helptext">O mesmo post sai de novo nas mesmas páginas.</p>
+          </div>
           {repubOn && (
             <div>
               <div className="row" style={{ margin: "8px 0" }}>
@@ -423,31 +440,38 @@ function SinglePost({
               )}
             </div>
           )}
+          </div>
+          )}
         </div>
 
         <div className="row">
           <button type="button" className="btn sec" onClick={resetAll}>Limpar tudo</button>
-          <button type="button" className="btn sec" disabled={busy || uploading || !sel.length} onClick={() => submit(true)}>
-            {busy ? "Enviando…" : "Publicar Agora"}
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn green" disabled={busy || uploading || !sel.length} onClick={() => submit(true)}>
+            {busy ? "Enviando…" : "⚡ Publicar Agora"}
           </button>
           <button
             type="button" className="btn"
             disabled={busy || uploading || !sel.length || (!useGrid && !when)}
             onClick={() => submit(false)}
           >
-            {busy ? "Agendando…" : "Agendar Post"}
+            {busy ? "Agendando…" : "Agendar"}
           </button>
         </div>
       </div>
 
       <aside className="preview">
         <h2>Preview da Publicação</h2>
+        {!firstPage ? (
+          <p className="sub" style={{ textAlign: "center", margin: "34px 0" }}>Selecione pelo menos uma página para ver o preview.</p>
+        ) : (
+        <>
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
-          <strong>{firstPage ? firstPage.name : "Sua Página"}</strong>
+          <strong>{firstPage.name}</strong>
           <span className="badge agendado">{postType.toUpperCase()}</span>
         </div>
         <p style={{ whiteSpace: "pre-wrap", margin: "0 0 12px", color: message ? "var(--text)" : "var(--muted)" }}>
-          {message || "Digite a legenda do seu post..."}
+          {message || "O que você quer compartilhar hoje?"}
         </p>
         {previewUrls.length === 0 && mediaUrls.length === 0 ? (
           <div className="empty">Nenhuma mídia selecionada</div>
@@ -475,6 +499,8 @@ function SinglePost({
             <label>1º COMENTÁRIO</label>
             <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{firstComment}</p>
           </div>
+        )}
+        </>
         )}
       </aside>
     </div>
@@ -728,8 +754,8 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
       ))}
       <div className="row">
         <button type="button" className="btn sec" onClick={() => setLinks((ls) => [...ls, newShareLink()])}>+ Adicionar Link</button>
-        <button type="button" className="btn sec" disabled={busy || !sel.length || !valid.length} onClick={() => submit(true)}>
-          {busy ? "Enviando…" : "Publicar Agora"}
+        <button type="button" className="btn green" disabled={busy || !sel.length || !valid.length} onClick={() => submit(true)}>
+          {busy ? "Enviando…" : "⚡ Publicar Agora"}
         </button>
         <button type="button" className="btn" disabled={busy || !sel.length || !valid.length} onClick={() => submit(false)}>
           {busy ? "Agendando…" : `Agendar Todos (${valid.length})`}
