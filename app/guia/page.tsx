@@ -6,7 +6,7 @@ export default function Guia() {
       <div className="card"><h2>Passo 1 · Criar o app da Meta</h2>
         <ol>
           <li>Entre em <strong>developers.facebook.com</strong> com a sua conta do Facebook e clique em <strong>Meus apps → Criar app</strong>.</li>
-          <li>Escolha o tipo <strong>Empresa</strong> (Business) e dê um nome, ex.: “Meu Postador”.</li>
+          <li>Escolha o tipo <strong>Empresa</strong> (Business) e dê um nome, ex.: “Publix”.</li>
           <li>No painel do app, vá em <strong>Configurações → Básico</strong>: copie o <strong>ID do app</strong> e a <strong>Chave secreta</strong>.</li>
           <li>Cole os dois em <a href="/configuracoes">Configurações</a> aqui do painel e salve — o painel valida na hora.</li>
         </ol></div>
@@ -17,7 +17,7 @@ export default function Guia() {
           <li>No painel do seu app em <strong>developers.facebook.com</strong>, abra <strong>Login do Facebook para Empresas → Configurações</strong>.</li>
           <li>No campo <strong>URIs de redirecionamento OAuth válidas</strong>, cole exatamente este endereço:<br />
             <span className="mono">https://postador-automatico-nu.vercel.app/api/accounts/oauth/callback</span></li>
-          <li>Na mesma área, clique em <strong>Criar configuração</strong> (o nome é livre, ex.: “Postador — Páginas”).</li>
+          <li>Na mesma área, clique em <strong>Criar configuração</strong> (o nome é livre, ex.: “Publix — Páginas”).</li>
           <li>Na configuração, escolha <strong>Token de usuário</strong> (token de acesso do usuário) e, em <strong>Ativos</strong>, marque <strong>Páginas</strong>.</li>
           <li>Em <strong>Permissões</strong>, marque exatamente estas 4: <span className="mono">pages_show_list</span>, <span className="mono">pages_read_engagement</span>, <span className="mono">pages_manage_posts</span> e <span className="mono">pages_manage_engagement</span>. Salve a configuração.</li>
           <li>Copie o <strong>ID da configuração</strong> (config_id) que o app mostra para ela.</li>

@@ -1,17 +1,17 @@
 import Legal from "@/components/Legal";
 
 export const metadata = {
-  title: "Exclusão de Dados — Postador Automático",
-  description: "Como remover suas Páginas, tokens e todos os seus dados do Postador Automático.",
+  title: "Exclusão de Dados — Publix",
+  description: "Como remover suas Páginas, tokens e todos os seus dados do Publix.",
 };
 
 export default function ExclusaoDeDados() {
   return (
-    <Legal title="Exclusão de Dados" sub="Como remover suas Páginas, seus tokens e todos os seus dados do Postador Automático.">
+    <Legal title="Exclusão de Dados" sub="Como remover suas Páginas, seus tokens e todos os seus dados do Publix.">
       <div className="card">
         <h2>Opção 1 · Remover pelo painel (imediato)</h2>
         <ol>
-          <li>Entre no painel do <strong>Postador Automático</strong> com a sua senha.</li>
+          <li>Entre no painel do <strong>Publix</strong> com a sua senha.</li>
           <li>Abra <strong>Contas Conectadas</strong>.</li>
           <li>Desconecte ou remova a conta e as Páginas que não quer mais usar.</li>
         </ol>
@@ -26,12 +26,12 @@ export default function ExclusaoDeDados() {
       <div className="card">
         <h2>Opção 2 · Exclusão completa (por e-mail)</h2>
         <p>
-          Para apagar <strong>todos</strong> os seus dados do Postador Automático — tokens, dados das Páginas
+          Para apagar <strong>todos</strong> os seus dados do Publix — tokens, dados das Páginas
           conectadas, posts agendados e histórico de publicações, regras de automação e mídias armazenadas —
           envie um e-mail para <a href="mailto:marcosvkpk@gmail.com">marcosvkpk@gmail.com</a> com:
         </p>
         <ul>
-          <li>Assunto: <strong>“Exclusão de dados — Postador Automático”</strong>;</li>
+          <li>Assunto: <strong>“Exclusão de dados — Publix”</strong>;</li>
           <li>O nome da conta do Facebook usada para conectar as Páginas (e, se souber, os nomes das Páginas).</li>
         </ul>
         <p>
@@ -50,7 +50,7 @@ export default function ExclusaoDeDados() {
           <li>Regras da Central de Respostas, links encurtados e página de link na bio.</li>
         </ul>
         <p>
-          Atenção: a exclusão apaga os dados guardados <strong>no Postador Automático</strong>. Posts que já
+          Atenção: a exclusão apaga os dados guardados <strong>no Publix</strong>. Posts que já
           foram publicados no Facebook continuam na sua Página — para removê-los, apague as publicações
           diretamente no Facebook.
         </p>

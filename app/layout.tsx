@@ -2,7 +2,7 @@ import "./globals.css";
 import Shell from "@/components/Shell";
 
 export const metadata = {
-  title: "Postador Automático do Facebook",
+  title: "Publix",
   description: "Agende e publique nas suas Páginas do Facebook pela API oficial da Meta.",
 };
 

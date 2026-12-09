@@ -4,8 +4,8 @@ export default function Legal({ title, sub, children }: { title: string; sub: st
   return (
     <div style={{ maxWidth: 780, margin: "0 auto", padding: "36px 20px 48px" }}>
       <div style={{ marginBottom: 22 }}>
-        <div style={{ fontSize: 20, fontWeight: 800, color: "var(--primary)" }}>Postador Automático</div>
-        <div style={{ color: "var(--muted)", fontSize: 13 }}>do Facebook · suas Páginas, suas regras</div>
+        <div style={{ fontSize: 20, fontWeight: 800, color: "var(--primary)" }}>Publix</div>
+        <div style={{ color: "var(--muted)", fontSize: 13 }}>Suas publicações no automático.</div>
       </div>
       <h1>{title}</h1>
       <p className="sub">{sub}</p>
@@ -16,7 +16,7 @@ export default function Legal({ title, sub, children }: { title: string; sub: st
           <a href="/termos">Termos de Uso</a>
           <a href="/exclusao-de-dados">Exclusão de Dados</a>
         </div>
-        <div>Postador Automático · Atualizado em 09/12/2026</div>
+        <div>Publix · Atualizado em 09/12/2026</div>
       </footer>
     </div>
   );

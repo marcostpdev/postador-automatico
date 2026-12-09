@@ -1,4 +1,4 @@
-# Postador Automático do Facebook — versão independente (Vercel)
+# Publix — versão independente (Vercel)
 
 Um painel completo, **seu**, para agendar e publicar posts nas suas Páginas do
 Facebook pela **API oficial da Meta** — sem mensalidade de terceiros. É a

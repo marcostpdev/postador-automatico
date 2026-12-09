@@ -1,17 +1,17 @@
 import Legal from "@/components/Legal";
 
 export const metadata = {
-  title: "Política de Privacidade — Postador Automático",
-  description: "Como o Postador Automático trata os dados das suas Páginas do Facebook.",
+  title: "Política de Privacidade — Publix",
+  description: "Como o Publix trata os dados das suas Páginas do Facebook.",
 };
 
 export default function Privacidade() {
   return (
-    <Legal title="Política de Privacidade" sub="Como o Postador Automático trata os seus dados.">
+    <Legal title="Política de Privacidade" sub="Como o Publix trata os seus dados.">
       <div className="card">
-        <h2>O que é o Postador Automático</h2>
+        <h2>O que é o Publix</h2>
         <p>
-          O <strong>Postador Automático</strong> é uma ferramenta pessoal de agendamento e publicação de
+          O <strong>Publix</strong> é uma ferramenta pessoal de agendamento e publicação de
           conteúdo nas Páginas do Facebook do próprio usuário, operada pelo aplicativo
           <strong> “Postador Marcos”</strong> na plataforma Meta for Developers. Ele existe para uma única
           finalidade: permitir que o dono das Páginas programe e publique posts nas suas próprias Páginas
@@ -71,7 +71,7 @@ export default function Privacidade() {
         <h2>Seus direitos e contato</h2>
         <p>
           Você pode pedir, a qualquer momento, o acesso, a correção ou a eliminação dos seus dados tratados
-          pelo Postador Automático. Para isso, escreva para{" "}
+          pelo Publix. Para isso, escreva para{" "}
           <a href="mailto:marcosvkpk@gmail.com">marcosvkpk@gmail.com</a>.
         </p>
       </div>

@@ -14,7 +14,8 @@ export default function Login() {
   return (
     <div style={{ maxWidth: 400, margin: "10vh auto", padding: 20 }}>
       <div className="card">
-        <h1>Postador Automático</h1>
+        <h1>Publix</h1>
+        <p className="sub">Suas publicações no automático.</p>
         <p className="sub">Digite a senha do painel para entrar.</p>
         {erro && <div className="alert erro">{erro}</div>}
         <form onSubmit={entrar}>

@@ -62,7 +62,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="logo">Postador Automático<small>do Facebook · suas Páginas, suas regras</small></div>
+        <div className="logo">Publix<small>Suas publicações no automático.</small></div>
         {GROUPS.map((g) => (
           <nav key={g.title} className="navgroup" aria-label={g.title}>
             <div className="navgroup-title">{g.title}</div>
@@ -76,7 +76,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span className="avatarini">M</span>
             <div className="who">
               <strong>Minha conta</strong>
-              <span>Postador Automático</span>
+              <span>Publix</span>
             </div>
           </div>
           <div style={{ padding: "10px 8px 0" }}>

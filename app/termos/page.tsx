@@ -1,17 +1,17 @@
 import Legal from "@/components/Legal";
 
 export const metadata = {
-  title: "Termos de Uso — Postador Automático",
-  description: "Termos de uso do Postador Automático, ferramenta pessoal de agendamento e publicação em Páginas do Facebook.",
+  title: "Termos de Uso — Publix",
+  description: "Termos de uso do Publix, ferramenta pessoal de agendamento e publicação em Páginas do Facebook.",
 };
 
 export default function Termos() {
   return (
-    <Legal title="Termos de Uso" sub="As regras de uso do Postador Automático.">
+    <Legal title="Termos de Uso" sub="As regras de uso do Publix.">
       <div className="card">
         <h2>1. O serviço</h2>
         <p>
-          O <strong>Postador Automático</strong> é uma ferramenta pessoal que permite ao dono de Páginas do
+          O <strong>Publix</strong> é uma ferramenta pessoal que permite ao dono de Páginas do
           Facebook agendar e publicar conteúdo nas suas próprias Páginas pela API oficial da Meta, usando o
           aplicativo <strong>“Postador Marcos”</strong>. O serviço inclui o painel de agendamento, a fila de
           publicações, o robô que publica nos horários programados e as ferramentas auxiliares (comentários
@@ -32,7 +32,7 @@ export default function Termos() {
         <h2>3. Conteúdo publicado</h2>
         <ul>
           <li>Todo o conteúdo agendado e publicado (textos, imagens, vídeos, links e comentários) é de <strong>sua inteira responsabilidade</strong>.</li>
-          <li>Você deve respeitar as políticas do Facebook e da Meta, os direitos autorais e a legislação vigente. Conteúdo que viole essas regras pode ser recusado ou removido pela própria Meta, sem qualquer responsabilidade do Postador Automático.</li>
+          <li>Você deve respeitar as políticas do Facebook e da Meta, os direitos autorais e a legislação vigente. Conteúdo que viole essas regras pode ser recusado ou removido pela própria Meta, sem qualquer responsabilidade do Publix.</li>
           <li>As publicações são executadas automaticamente nos horários que você programar; confira textos, páginas de destino e horários antes de agendar.</li>
         </ul>
       </div>
