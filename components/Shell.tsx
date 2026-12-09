@@ -43,7 +43,11 @@ const GROUPS: { title: string; links: [string, string][] }[] = [
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [ready, setReady] = useState(false);
-  const bare = path.startsWith("/login") || path.startsWith("/minhabio");
+  // Rotas públicas (sem login e sem menu): login, link na bio e as páginas
+  // institucionais exigidas pela Meta (privacidade, termos, exclusão de dados).
+  const bare = path.startsWith("/login") || path.startsWith("/minhabio")
+    || path.startsWith("/privacidade") || path.startsWith("/termos")
+    || path.startsWith("/exclusao-de-dados");
 
   useEffect(() => {
     if (bare) { setReady(true); return; }
