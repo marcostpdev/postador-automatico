@@ -22,6 +22,17 @@ export function applyTemplateVars(
   return out;
 }
 
+// URL pública de um post no Facebook a partir do fb_post_id salvo no banco.
+// O Facebook resolve o ID do objeto na raiz (facebook.com/{id}) e redireciona
+// para a página canônica do post — vale tanto para posts de feed
+// (fb_post_id no formato "{pagina}_{post}") quanto para o ID de uma foto
+// (post de 1 foto, em que o fb_post_id é o ID da foto). Sem ID, devolve null.
+export function facebookPostUrl(fbPostId?: string | null): string | null {
+  const id = (fbPostId || "").trim();
+  if (!id) return null;
+  return `https://www.facebook.com/${id}`;
+}
+
 // Texto final de um post/comentário para uma página: spintax resolvido e
 // variáveis preenchidas com o nome da página.
 export function renderPostText(text: string, pageName: string, rng: () => number = Math.random): string {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveSpintax, applyTemplateVars, renderPostText } from "@/lib/text";
+import { resolveSpintax, applyTemplateVars, renderPostText, facebookPostUrl } from "@/lib/text";
 
 describe("spintax", () => {
   it("escolhe a alternativa conforme o rng", () => {
@@ -29,5 +29,20 @@ describe("variáveis de modelo", () => {
   it("renderPostText combina spintax e nome da página", () => {
     expect(renderPostText("[Olá|Oi], {primeiro_nome}!", "Brasil Notícias TV", () => 0))
       .toBe("Olá, Brasil!");
+  });
+});
+
+describe("facebookPostUrl (link Ver no Facebook)", () => {
+  it("monta a URL a partir do fb_post_id de um post de feed", () => {
+    expect(facebookPostUrl("123456_789012")).toBe("https://www.facebook.com/123456_789012");
+  });
+  it("monta a URL a partir do ID de uma foto (post de 1 foto)", () => {
+    expect(facebookPostUrl("987654321")).toBe("https://www.facebook.com/987654321");
+  });
+  it("sem ID salvo, devolve null (nada de link quebrado)", () => {
+    expect(facebookPostUrl(null)).toBeNull();
+    expect(facebookPostUrl(undefined)).toBeNull();
+    expect(facebookPostUrl("")).toBeNull();
+    expect(facebookPostUrl("   ")).toBeNull();
   });
 });

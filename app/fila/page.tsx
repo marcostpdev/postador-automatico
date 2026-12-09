@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { api, fmtDate } from "@/components/api";
+import { facebookPostUrl } from "@/lib/text";
 
 type Lote = { key: string; posts: any[]; first: any };
 
@@ -139,6 +140,7 @@ export default function Fila() {
           {pageLotes.map(l => {
             const st = predominant(l.posts);
             const media = l.first.mediaUrls?.[0];
+            const fbUrl = st === "publicado" ? facebookPostUrl(l.posts.find(p => p.fbPostId)?.fbPostId) : null;
             return (
               <div key={l.key} className="lotecard">
                 <div className="row" style={{ justifyContent: "space-between" }}>
@@ -154,6 +156,7 @@ export default function Fila() {
                 <p style={{ color: "var(--muted)", fontSize: 13, margin: "4px 0" }}>Criado em {fmtDate(l.first.createdAt)}</p>
                 <div className="row" style={{ marginTop: 8 }}>
                   <button className="btn small" onClick={() => openModal(l)}>Ver</button>
+                  {fbUrl && <a className="btn small sec" href={fbUrl} target="_blank" rel="noreferrer">Ver no Facebook</a>}
                   <button className="btn small sec" onClick={() => openModal(l, true)}>Editar lote</button>
                   <button className="btn small danger" onClick={() => bulkDeleteIds(l.posts.map(p => p.id))}>Excluir lote</button>
                 </div>
@@ -166,6 +169,7 @@ export default function Fila() {
           <thead><tr><th></th><th>Páginas</th><th>Status</th><th>Legenda</th><th>Data/hora</th><th></th></tr></thead>
           <tbody>{pageLotes.map(l => {
             const st = predominant(l.posts);
+            const fbUrl = st === "publicado" ? facebookPostUrl(l.posts.find(p => p.fbPostId)?.fbPostId) : null;
             return (
               <tr key={l.key}>
                 <td><input type="checkbox" checked={selLotes.includes(l.key)} onChange={() => toggleLote(l.key)} /></td>
@@ -175,6 +179,7 @@ export default function Fila() {
                 <td>{fmtDate(l.first.scheduledAt)}</td>
                 <td className="row">
                   <button className="btn small sec" onClick={() => openModal(l)}>Ver</button>
+                  {fbUrl && <a className="btn small sec" href={fbUrl} target="_blank" rel="noreferrer">Ver no Facebook</a>}
                   <button className="btn small danger" onClick={() => bulkDeleteIds(l.posts.map(p => p.id))}>🗑</button>
                 </td>
               </tr>
@@ -211,6 +216,7 @@ export default function Fila() {
                 Exclusão do post: {modalFresh.first.deleteAt ? `programada para ${fmtDate(modalFresh.first.deleteAt)}` : "não programada"}<br/>
                 Criado em: {fmtDate(modalFresh.first.createdAt)}<br/>
                 Comentário: {modalFresh.first.firstComment ? "Ativado" : "Não"}
+                {(() => { const u = facebookPostUrl(modalFresh.posts.find(p => p.fbPostId)?.fbPostId); return u ? <><br/><a href={u} target="_blank" rel="noreferrer">Ver no Facebook ↗</a></> : null; })()}
               </p>
               {modalFresh.first.firstComment && <>
                 <h3>AUTOMAÇÃO DE COMENTÁRIO</h3>
@@ -234,6 +240,7 @@ export default function Fila() {
                   <td>{p.pageName}</td><td>{fmtDate(p.publishedAt)}</td>
                   <td><span className={`badge ${p.status}`}>{statusLabel(p.status)}</span>{p.error && <div style={{ color: "var(--erro)", fontSize: 12 }}>{p.error}</div>}</td>
                   <td className="row">
+                    {p.status === "publicado" && facebookPostUrl(p.fbPostId) && <a className="btn small sec" href={facebookPostUrl(p.fbPostId)!} target="_blank" rel="noreferrer">Ver no Facebook</a>}
                     <button className="btn small sec" onClick={async () => { const nova = prompt("Novo horário (AAAA-MM-DDTHH:MM):", new Date(p.scheduledAt).toISOString().slice(0,16)); if (!nova) return; await api(`/api/posts/${p.id}`, { method: "PATCH", body: JSON.stringify({ scheduledAt: nova }) }); load(); }}>Editar esta página</button>
                     <button className="btn small danger" onClick={async () => { if (confirm("Remover este post?")) { await api(`/api/posts/${p.id}`, { method: "DELETE" }); load(); } }}>Remover</button>
                   </td>

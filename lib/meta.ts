@@ -30,6 +30,18 @@ function traduzErro(e: any): MetaError {
   return new MetaError(msg, code);
 }
 
+// A Meta às vezes responde 200 (sem erro) mas sem criar nada — a resposta
+// vem sem "id"/"post_id". Sem um ID confirmado, o post NÃO existe: tratamos
+// como erro para o robô marcar o post como "falha" em vez de registrar um
+// falso "publicado" que nunca apareceu na Página.
+export const SEM_ID_MSG = "A Meta não confirmou a criação do post (resposta sem ID).";
+
+function requirePostId(data: any): string {
+  const id = (data?.id || data?.post_id) as string | undefined;
+  if (!id || !String(id).trim()) throw new MetaError(SEM_ID_MSG);
+  return String(id);
+}
+
 export class MetaClient {
   private fetchFn: FetchFn;
   private base: string;
@@ -112,7 +124,7 @@ export class MetaClient {
     const params: Record<string, string> = { message: opts.message };
     if (opts.link) params.link = opts.link;
     const data = await this.post(`/${pageId}/feed`, pageToken, params);
-    return (data.id || data.post_id) as string;
+    return requirePostId(data);
   }
 
   async publishPhoto(pageId: string, pageToken: string, opts: { imageUrl: string; caption?: string; published?: boolean }) {
@@ -120,7 +132,7 @@ export class MetaClient {
     if (opts.caption) params.caption = opts.caption;
     if (opts.published === false) params.published = "false";
     const data = await this.post(`/${pageId}/photos`, pageToken, params);
-    return (data.id || data.post_id) as string;
+    return requirePostId(data);
   }
 
   // Várias fotos num post só: sobe unpublished e anexa no feed.
@@ -137,7 +149,7 @@ export class MetaClient {
     mediaIds.forEach((id, i) => { params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id }); });
     if (opts.link) params.link = opts.link;
     const data = await this.post(`/${pageId}/feed`, pageToken, params);
-    return (data.id || data.post_id) as string;
+    return requirePostId(data);
   }
 
   // Vídeo (Reels usa a API de video_reels; aqui é melhor esforço via /videos).
@@ -146,7 +158,7 @@ export class MetaClient {
       file_url: opts.videoUrl,
       description: opts.description || "",
     });
-    return data.id as string;
+    return requirePostId(data);
   }
 
   async comment(objectId: string, pageToken: string, opts: { message: string; imageUrl?: string }) {

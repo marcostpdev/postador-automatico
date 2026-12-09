@@ -114,6 +114,17 @@ describe("publishPostsNow (Publicar Agora)", () => {
     expect(h.state.updates.some((u) => u.status === "falha" && /sem token/i.test(u.error || ""))).toBe(true);
   });
 
+  it("Meta responde 200 sem ID: vira falha com a mensagem de não-confirmação", async () => {
+    h.state.posts = [makePost({ id: 1 })];
+    // Sucesso vazio: sem "id"/"post_id" na resposta do /feed.
+    const emptyFetch = async () => new Response(JSON.stringify({ success: true }));
+    const meta = new MetaClient(emptyFetch as any, "https://graph.facebook.com/v21.0");
+    const r = await publishPostsNow([1], { meta });
+    expect(r).toMatchObject({ published: 0, failed: 1, pending: 0 });
+    expect(h.state.updates.some((u) => u.status === "falha" && u.error === "A Meta não confirmou a criação do post (resposta sem ID).")).toBe(true);
+    expect(h.state.updates.some((u) => u.status === "publicado")).toBe(false);
+  });
+
   it("erro da Meta: conta como falha (post vai para a aba Falhas)", async () => {
     h.state.posts = [makePost({ id: 1 })];
     const meta = new MetaClient(failFetch as any, "https://graph.facebook.com/v21.0");

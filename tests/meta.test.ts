@@ -91,6 +91,35 @@ describe("MetaClient com API simulada", () => {
     expect(uploads).toBe(2);
   });
 
+  it("resposta 200 SEM id/post_id é erro: a Meta não confirmou a criação", async () => {
+    // A Graph API às vezes devolve sucesso vazio; sem ID, o post não existe
+    // e o robô precisa marcar "falha", nunca um falso "publicado".
+    const semId = { success: true };
+    const { fn: fFeed } = mockFetch({ [`POST /v21.0/P1/feed`]: semId });
+    await expect(new MetaClient(fFeed, BASE).publishFeed("P1", "PT", { message: "Oi" }))
+      .rejects.toThrow("A Meta não confirmou a criação do post (resposta sem ID).");
+
+    const { fn: fFoto } = mockFetch({ [`POST /v21.0/P1/photos`]: semId });
+    await expect(new MetaClient(fFoto, BASE).publishPhoto("P1", "PT", { imageUrl: "https://x/1.jpg" }))
+      .rejects.toThrow(/não confirmou a criação do post/);
+
+    const { fn: fVideo } = mockFetch({ [`POST /v21.0/P1/videos`]: semId });
+    await expect(new MetaClient(fVideo, BASE).publishVideo("P1", "PT", { videoUrl: "https://x/v.mp4" }))
+      .rejects.toThrow(/não confirmou a criação do post/);
+  });
+
+  it("lote de fotos: feed final sem id também é erro", async () => {
+    let uploads = 0;
+    const { fn } = mockFetch({
+      [`POST /v21.0/P1/photos`]: () => ({ id: `FOTO${++uploads}` }),
+      [`POST /v21.0/P1/feed`]: { success: true },
+    });
+    const meta = new MetaClient(fn, BASE);
+    await expect(meta.publishPhotoPost("P1", "PT", { message: "Fotos", imageUrls: ["https://x/1.jpg", "https://x/2.jpg"] }))
+      .rejects.toThrow(/não confirmou a criação do post/);
+    expect(uploads).toBe(2);
+  });
+
   it("token expirado vira mensagem amigável (código 190)", async () => {
     const { fn } = mockFetch({
       [`GET /v21.0/me/accounts`]: { __status: 401, error: { message: "Session expired", code: 190 } },
