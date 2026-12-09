@@ -1,5 +1,5 @@
 import { requireAuth } from "@/lib/auth";
-import { getMetaCredentials } from "@/lib/settings";
+import { getMetaCredentials, getMetaLoginConfigId } from "@/lib/settings";
 import {
   OAUTH_MSG,
   buildFacebookLoginUrl,
@@ -22,11 +22,15 @@ export async function GET(req: Request) {
     return Response.redirect(back.toString(), 302);
   }
 
+  // App com "Login do Facebook para Empresas" exige config_id no lugar do
+  // scope; sem config_id salvo, segue o fluxo clássico com scope.
+  const configId = await getMetaLoginConfigId();
+
   const state = generateOAuthState();
   return new Response(null, {
     status: 302,
     headers: {
-      Location: buildFacebookLoginUrl(appId, state),
+      Location: buildFacebookLoginUrl(appId, state, configId),
       "Set-Cookie": serializeStateCookie(state),
     },
   });

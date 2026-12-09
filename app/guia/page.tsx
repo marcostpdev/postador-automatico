@@ -10,19 +10,24 @@ export default function Guia() {
           <li>No painel do app, vá em <strong>Configurações → Básico</strong>: copie o <strong>ID do app</strong> e a <strong>Chave secreta</strong>.</li>
           <li>Cole os dois em <a href="/configuracoes">Configurações</a> aqui do painel e salve — o painel valida na hora.</li>
         </ol></div>
-      <div className="card"><h2>Passo 2 · Preparar o botão “Adicionar conta” (Login do Facebook)</h2>
+      <div className="card"><h2>Passo 2 · Preparar o botão “Adicionar conta” (Login do Facebook para Empresas)</h2>
         <p>Com este passo feito uma única vez, conectar um perfil vira só clicar no botão, entrar no Facebook e aceitar as permissões — igual ao SocialSuite, sem colar token.</p>
+        <p>Os apps novos da Meta usam o <strong>Login do Facebook para Empresas</strong>: nele, as permissões <strong>não</strong> vão no botão — elas ficam guardadas numa <strong>configuração</strong> criada dentro do app, e o painel usa o ID dela (<span className="mono">config_id</span>). Sem nenhuma configuração criada, o Facebook responde <strong>“Recurso indisponível”</strong> ao clicar no botão.</p>
         <ol>
-          <li>No painel do seu app em <strong>developers.facebook.com</strong>, procure <strong>Adicionar produto</strong> e adicione o <strong>Login do Facebook</strong>.</li>
-          <li>Abra <strong>Login do Facebook → Configurações</strong>.</li>
+          <li>No painel do seu app em <strong>developers.facebook.com</strong>, abra <strong>Login do Facebook para Empresas → Configurações</strong>.</li>
           <li>No campo <strong>URIs de redirecionamento OAuth válidas</strong>, cole exatamente este endereço:<br />
             <span className="mono">https://postador-automatico-nu.vercel.app/api/accounts/oauth/callback</span></li>
-          <li>Clique em <strong>Salvar alterações</strong>.</li>
-        </ol></div>
+          <li>Na mesma área, clique em <strong>Criar configuração</strong> (o nome é livre, ex.: “Postador — Páginas”).</li>
+          <li>Na configuração, escolha <strong>Token de usuário</strong> (token de acesso do usuário) e, em <strong>Ativos</strong>, marque <strong>Páginas</strong>.</li>
+          <li>Em <strong>Permissões</strong>, marque exatamente estas 4: <span className="mono">pages_show_list</span>, <span className="mono">pages_read_engagement</span>, <span className="mono">pages_manage_posts</span> e <span className="mono">pages_manage_engagement</span>. Salve a configuração.</li>
+          <li>Copie o <strong>ID da configuração</strong> (config_id) que o app mostra para ela.</li>
+          <li>Volte aqui no painel, abra <a href="/configuracoes">Configurações</a> e cole o ID no campo <strong>“ID de configuração do Login para Empresas (config_id)”</strong>, junto do App ID — clique em <strong>Salvar e validar</strong>.</li>
+        </ol>
+        <p>Pronto: o botão “Adicionar conta com Facebook” passa a abrir o login já com essas permissões. (Se um dia o seu app usar o Login do Facebook clássico, sem ser “para Empresas”, basta deixar o campo do config_id vazio — o painel volta ao fluxo com permissões no botão.)</p></div>
       <div className="card"><h2>Passo 3 · Conectar suas contas e Páginas</h2>
         <ol>
           <li>Vá em <a href="/contas">Contas Conectadas</a> e clique em <strong>Adicionar conta com Facebook</strong>.</li>
-          <li>Entre com o perfil do Facebook que administra as Páginas e <strong>aceite as permissões</strong> pedidas (<span className="mono">pages_show_list, pages_read_engagement, pages_manage_posts, pages_manage_engagement</span>).</li>
+          <li>Entre com o perfil do Facebook que administra as Páginas e <strong>aceite as permissões</strong> — são as 4 de Páginas definidas na configuração do Passo 2 (<span className="mono">pages_show_list, pages_read_engagement, pages_manage_posts, pages_manage_engagement</span>).</li>
           <li>Pronto: as Páginas daquele perfil entram automaticamente, e o painel guarda um token de longa duração (~60 dias).</li>
           <li>Quer mais perfis? Clique em <strong>Adicionar outra conta com Facebook</strong> e entre com o outro perfil — sem limite de contas nem de Páginas. Assim o seu perfil principal pode ficar parado enquanto um perfil secundário publica.</li>
           <li>Conectar o mesmo perfil de novo só atualiza os tokens dele; uma Página administrada por dois perfis aparece uma vez só, com o token mais recente.</li>

@@ -11,7 +11,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // A Graph API é um fetch global falso e o banco é uma memória por tabela.
 
 const h = vi.hoisted(() => {
-  const creds = { appId: "123", appSecret: "segredo" };
+  const creds = { appId: "123", appSecret: "segredo", loginConfigId: "" };
   const graph = {
     calls: [] as { url: string; method: string }[],
     codeResult: { access_token: "SHORT" } as any,
@@ -114,6 +114,7 @@ const h = vi.hoisted(() => {
 vi.mock("@/lib/auth", () => ({ requireAuth: async () => null }));
 vi.mock("@/lib/settings", () => ({
   getMetaCredentials: async () => ({ ...h.creds }),
+  getMetaLoginConfigId: async () => h.creds.loginConfigId,
   getSetting: async () => "",
   setSetting: async () => {},
 }));
@@ -159,6 +160,7 @@ const locParams = (res: Response) => new URL(res.headers.get("location")!).searc
 beforeEach(() => {
   h.creds.appId = "123";
   h.creds.appSecret = "segredo";
+  h.creds.loginConfigId = "";
   h.graph.calls = [];
   h.graph.codeResult = { access_token: "SHORT" };
   h.graph.exchangeResult = { access_token: "LONG" };
@@ -196,6 +198,37 @@ describe("OAuth start", () => {
     const cookie = res.headers.get("set-cookie")!;
     expect(cookie).toContain(`postador_oauth_state=${state}`);
     expect(cookie).toContain("HttpOnly");
+    // Sem config_id salvo: nenhum parâmetro config_id na URL.
+    expect(loc.searchParams.get("config_id")).toBeNull();
+  });
+
+  it("com config_id salvo (Login para Empresas): URL leva config_id e NENHUM scope", async () => {
+    h.creds.loginConfigId = "987654321";
+    const res = await startGET(new Request(`${BASE}/api/accounts/oauth/start`));
+    expect(res.status).toBe(302);
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.origin + loc.pathname).toBe("https://www.facebook.com/v21.0/dialog/oauth");
+    expect(loc.searchParams.get("client_id")).toBe("123");
+    expect(loc.searchParams.get("config_id")).toBe("987654321");
+    // O Login para Empresas rejeita scope junto do config_id: não pode vir.
+    expect(loc.searchParams.get("scope")).toBeNull();
+    expect(loc.toString()).not.toContain("pages_read_user_content");
+    expect(loc.searchParams.get("redirect_uri")).toBe(OAUTH_CALLBACK_URL);
+    expect(loc.searchParams.get("response_type")).toBe("code");
+    const state = loc.searchParams.get("state");
+    expect(state).toBeTruthy();
+    const cookie = res.headers.get("set-cookie")!;
+    expect(cookie).toContain(`postador_oauth_state=${state}`);
+    expect(cookie).toContain("HttpOnly");
+  });
+
+  it("config_id só com espaços conta como vazio: volta ao fluxo com scope", async () => {
+    h.creds.loginConfigId = "   ";
+    const res = await startGET(new Request(`${BASE}/api/accounts/oauth/start`));
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.searchParams.get("config_id")).toBeNull();
+    expect(loc.searchParams.get("scope")).toBe(OAUTH_SCOPES);
+    expect(loc.searchParams.get("scope")).not.toContain("pages_read_user_content");
   });
 });
 

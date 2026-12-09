@@ -25,12 +25,23 @@ export const OAUTH_SCOPES = [
 export const OAUTH_STATE_COOKIE = "postador_oauth_state";
 const STATE_MAX_AGE_SECONDS = 600; // 10 min para completar o login
 
-export function buildFacebookLoginUrl(appId: string, state: string): string {
+// Monta a URL do diálogo de login. Dois modos:
+// - COM configId (Login do Facebook para Empresas): manda config_id e NÃO
+//   manda scope — a Meta rejeita os dois juntos, e as permissões vêm da
+//   configuração criada no painel do app. Sem nenhuma configuração criada,
+//   o diálogo responde "Recurso indisponível".
+// - SEM configId (Login do Facebook clássico): manda o scope exato.
+export function buildFacebookLoginUrl(appId: string, state: string, configId?: string): string {
   const url = new URL(`https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth`);
   url.searchParams.set("client_id", appId);
   url.searchParams.set("redirect_uri", OAUTH_CALLBACK_URL);
   url.searchParams.set("state", state);
-  url.searchParams.set("scope", OAUTH_SCOPES);
+  const cfg = (configId || "").trim();
+  if (cfg) {
+    url.searchParams.set("config_id", cfg);
+  } else {
+    url.searchParams.set("scope", OAUTH_SCOPES);
+  }
   url.searchParams.set("response_type", "code");
   return url.toString();
 }

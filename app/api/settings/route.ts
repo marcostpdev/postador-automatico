@@ -1,5 +1,5 @@
 import { requireAuth } from "@/lib/auth";
-import { getSetting, setSetting, getMetaCredentials } from "@/lib/settings";
+import { getSetting, setSetting, getMetaCredentials, getMetaLoginConfigId } from "@/lib/settings";
 import { MetaClient } from "@/lib/meta";
 
 export async function GET(req: Request) {
@@ -26,6 +26,7 @@ export async function GET(req: Request) {
     ok: true,
     appId,
     hasSecret: !!appSecret,
+    loginConfigId: await getMetaLoginConfigId(),
     bioTitle: await getSetting("bio_title"),
     bioDescription: await getSetting("bio_description"),
     scheduleGrid: await getSetting("schedule_grid"),
@@ -47,6 +48,10 @@ export async function POST(req: Request) {
   if (body.bioTitle !== undefined) await setSetting("bio_title", String(body.bioTitle));
   if (body.bioDescription !== undefined) await setSetting("bio_description", String(body.bioDescription));
   if (body.scheduleGrid !== undefined) await setSetting("schedule_grid", String(body.scheduleGrid));
+  // config_id do Login para Empresas: salva junto (aceita vazio = remover,
+  // voltando ao fluxo clássico com scope). Não é segredo, não passa pela
+  // validação de credenciais abaixo.
+  if (body.loginConfigId !== undefined) await setSetting("meta_login_config_id", String(body.loginConfigId).trim());
   if (appId || appSecret) {
     const current = await getMetaCredentials();
     const idFinal = appId || current.appId;

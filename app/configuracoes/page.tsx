@@ -6,6 +6,7 @@ export default function Configuracoes() {
   const [appId, setAppId] = useState("");
   const [appSecret, setAppSecret] = useState("");
   const [hasSecret, setHasSecret] = useState(false);
+  const [loginConfigId, setLoginConfigId] = useState("");
   const [grid, setGrid] = useState("");
   const [bioTitle, setBioTitle] = useState("");
   const [bioDesc, setBioDesc] = useState("");
@@ -22,6 +23,7 @@ export default function Configuracoes() {
   useEffect(() => {
     api("/api/settings").then((d) => {
       setAppId(d.appId || ""); setHasSecret(!!d.hasSecret);
+      setLoginConfigId(d.loginConfigId || "");
       setGrid(d.scheduleGrid || ""); setBioTitle(d.bioTitle || ""); setBioDesc(d.bioDescription || "");
       setCronUrl(d.cronUrl || ""); setCronSecret(d.cronSecret || "");
       setCronSecretSet(!!d.cronSecretSet); setLastRun(d.lastRobotRun || null);
@@ -30,7 +32,7 @@ export default function Configuracoes() {
 
   async function saveApi() {
     setBusy(true); setMsg(null);
-    const r = await api("/api/settings", { method: "POST", body: JSON.stringify({ appId, appSecret }) });
+    const r = await api("/api/settings", { method: "POST", body: JSON.stringify({ appId, appSecret, loginConfigId }) });
     setBusy(false);
     if (r.ok) { setMsg({ tipo: "ok", texto: r.message }); setAppSecret(""); setHasSecret(true); }
     else setMsg({ tipo: "erro", texto: r.error }); // em caso de erro, os campos NÃO são apagados
@@ -67,6 +69,9 @@ export default function Configuracoes() {
         <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="Ex.: 123456789012345" />
         <label>Chave secreta (App Secret) {hasSecret && "— já salva; preencha só se for trocar"}</label>
         <input type="password" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} placeholder={hasSecret ? "••••••••••" : "Cole a chave inteira"} />
+        <label>ID de configuração do Login para Empresas (config_id) — opcional</label>
+        <input value={loginConfigId} onChange={(e) => setLoginConfigId(e.target.value)} placeholder="Ex.: 1234567890123456 (só para apps com Login para Empresas)" />
+        <p className="helptext">Se o seu app usa <b>Login do Facebook para Empresas</b>, o botão “Adicionar conta” só funciona com este ID: crie a configuração no app (Login do Facebook para Empresas → Configurações → Criar configuração, com token de usuário, ativos Páginas e as 4 permissões de Páginas), copie o ID da configuração e cole aqui. Sem ele, o login usa o fluxo clássico. O passo a passo completo está no <a href="/guia">Guia da API Meta</a>, Passo 2.</p>
         <button className="btn" disabled={busy} onClick={saveApi}>{busy ? "Validando na Meta…" : "Salvar e validar"}</button>
       </div>
       <div className="card">

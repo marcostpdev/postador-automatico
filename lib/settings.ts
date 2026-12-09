@@ -21,3 +21,12 @@ export async function getMetaCredentials() {
   const appSecret = (await getSetting("meta_app_secret")) || process.env.META_APP_SECRET || "";
   return { appId, appSecret };
 }
+
+// ID da "configuração" do Login do Facebook para Empresas (config_id).
+// Apps desse tipo NÃO aceitam o parâmetro scope no diálogo de login: as
+// permissões ficam definidas na configuração criada no painel do app, e o
+// diálogo recebe só o config_id. Sem config_id salvo, o login usa o fluxo
+// clássico com scope (apps com Login do Facebook comum).
+export async function getMetaLoginConfigId() {
+  return (await getSetting("meta_login_config_id")) || process.env.META_LOGIN_CONFIG_ID || "";
+}
