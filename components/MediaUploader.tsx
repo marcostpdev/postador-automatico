@@ -1,12 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { upload } from "@vercel/blob/client";
 import { api } from "@/components/api";
+import { uploadMediaFile } from "@/components/upload";
 import {
   combineMediaUrls,
+  contentTypeForFile,
   countMedia,
   validateUploadBatch,
   validateUploadFile,
+  ACCEPT_ATTR,
   MAX_MEDIA_PER_POST,
   MAX_FILE_MB,
 } from "@/lib/media";
@@ -84,21 +86,25 @@ export default function MediaUploader({
 
   const doUpload = useCallback(async (item: Item) => {
     try {
-      const blob = await upload(`posts/${item.file.name}`, item.file, {
-        access: "public",
-        handleUploadUrl: "/api/media/upload",
-        onUploadProgress: (p) => patchItem(item.id, { progress: Math.round(p.percentage) }),
-      });
-      patchItem(item.id, { status: "enviado", url: blob.url, progress: 100 });
+      // uploadMediaFile: envio direto com vigia anti-travamento + rota
+      // alternativa pelo servidor para arquivos de até 4 MB. Nunca fica
+      // preso em 0%: ou conclui, ou cai no estado de erro com "Tentar de novo".
+      const url = await uploadMediaFile(item.file, (pct) => patchItem(item.id, { progress: pct }));
+      patchItem(item.id, { status: "enviado", url, progress: 100 });
     } catch (e: any) {
       patchItem(item.id, { status: "erro", error: e?.message || "Falha no envio." });
     }
   }, [patchItem]);
 
   function onPickFiles(list: FileList | File[] | null) {
+    // IMPORTANTE: copiar os arquivos ANTES de limpar o input. Quando a
+    // origem é o clique (onChange do input), `list` é o FileList VIVO do
+    // próprio input — limpar `input.value` esvazia esse mesmo FileList e
+    // a seleção se perdia (o clique "não trazia a imagem"; o arrastar
+    // funcionava porque dataTransfer.files é uma lista independente).
+    const files = list ? Array.from(list) : [];
     if (fileRef.current) fileRef.current.value = "";
-    if (!list || !list.length) return;
-    const files = Array.from(list);
+    if (!files.length) return;
     setErr(null);
     const already = singleMode ? itemsRef.current.length : countMedia(itemsRef.current.length, urlTextRef.current);
     if (already + files.length > max) {
@@ -111,7 +117,7 @@ export default function MediaUploader({
       id: nextId++,
       file: f,
       name: f.name,
-      kind: f.type.startsWith("video/") ? "video" : "image",
+      kind: contentTypeForFile(f.name, f.type).startsWith("video/") ? "video" : "image",
       preview: URL.createObjectURL(f),
       status: "enviando" as const,
       progress: 0,
@@ -176,7 +182,7 @@ export default function MediaUploader({
       <input
         ref={fileRef}
         type="file"
-        accept="image/*,video/*"
+        accept={ACCEPT_ATTR}
         multiple={!singleMode}
         style={{ display: "none" }}
         onChange={(e) => onPickFiles(e.target.files)}
@@ -191,7 +197,7 @@ export default function MediaUploader({
         onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
       >
         <div className="dz-title">Clique ou arraste</div>
-        <div className="dz-sub">Imagens (.jpg, .png) ou Vídeos (.mp4) — até {MAX_FILE_MB} MB por arquivo, máx. {max} por post</div>
+        <div className="dz-sub">Imagens (.jpg, .png, .webp) ou Vídeos (.mp4) — até {MAX_FILE_MB} MB por arquivo, máx. {max} por post</div>
         <button
           type="button"
           className="btn sec small"
@@ -217,6 +223,7 @@ export default function MediaUploader({
               {it.status === "erro" && (
                 <>
                   <span className="upstatus erro">Erro no envio</span>
+                  {it.error && <div className="sub" style={{ margin: "2px 0 0", maxWidth: 220 }}>{it.error}</div>}
                   <button type="button" className="btn sec small" style={{ marginTop: 4 }} onClick={() => retry(it)}>Tentar de novo</button>
                 </>
               )}

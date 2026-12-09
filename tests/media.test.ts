@@ -2,7 +2,12 @@ import { describe, it, expect } from "vitest";
 import {
   MAX_FILE_BYTES,
   MAX_MEDIA_PER_POST,
+  SERVER_UPLOAD_MAX_BYTES,
   blobStorageEnabled,
+  canUseServerFallback,
+  contentTypeForFile,
+  fileExtension,
+  isMediaFile,
   validateUploadFile,
   validateUploadBatch,
   combineMediaUrls,
@@ -65,6 +70,32 @@ describe("mídias da galeria (Vercel Blob)", () => {
     expect(countMedia(2, "https://a.com/1.jpg\nhttps://a.com/2.jpg\n")).toBe(4);
     expect(countMedia(0, "")).toBe(0);
     expect(countMedia(3, "\n\n")).toBe(3);
+  });
+
+  it("aceita .webp/.jpg/.png/.mp4 de ponta a ponta, inclusive sem MIME do navegador", () => {
+    expect(validateUploadFile({ name: "foto.webp", size: 500_000, type: "image/webp" })).toBeNull();
+    expect(validateUploadFile({ name: "foto.jpg", size: 500_000, type: "image/jpeg" })).toBeNull();
+    expect(validateUploadFile({ name: "foto.png", size: 500_000, type: "image/png" })).toBeNull();
+    expect(validateUploadFile({ name: "clip.mp4", size: 500_000, type: "video/mp4" })).toBeNull();
+    // Alguns aparelhos entregam a foto .webp sem tipo (ou genérico):
+    // a extensão precisa bastar para aceitar e para deduzir o MIME.
+    expect(validateUploadFile({ name: "foto.webp", size: 500_000, type: "" })).toBeNull();
+    expect(validateUploadFile({ name: "foto.webp", size: 500_000, type: "application/octet-stream" })).toBeNull();
+    expect(isMediaFile("foto.webp", "")).toBe(true);
+    expect(isMediaFile("doc.pdf", "application/pdf")).toBe(false);
+    expect(contentTypeForFile("foto.webp", "")).toBe("image/webp");
+    expect(contentTypeForFile("foto.jpg", "application/octet-stream")).toBe("image/jpeg");
+    expect(contentTypeForFile("clip.mp4", "")).toBe("video/mp4");
+    expect(contentTypeForFile("foto.png", "image/png")).toBe("image/png");
+    expect(fileExtension("ALT_64E6CBA2B661D.WEBP")).toBe("webp");
+    expect(fileExtension("sem-extensao")).toBe("");
+  });
+
+  it("envio alternativo pelo servidor só vale até 4 MB", () => {
+    expect(canUseServerFallback(1)).toBe(true);
+    expect(canUseServerFallback(SERVER_UPLOAD_MAX_BYTES)).toBe(true);
+    expect(canUseServerFallback(SERVER_UPLOAD_MAX_BYTES + 1)).toBe(false);
+    expect(canUseServerFallback(0)).toBe(false);
   });
 
   it("blobStorageEnabled reflete a presença do token (sem expor valor)", () => {

@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { upload } from "@vercel/blob/client";
 import { api } from "@/components/api";
-import { validateUploadFile, MAX_FILE_MB } from "@/lib/media";
+import { uploadMediaFile } from "@/components/upload";
+import { contentTypeForFile, validateUploadFile, ACCEPT_ATTR, MAX_FILE_MB } from "@/lib/media";
 
 export type BatchItem = {
   id: number;
@@ -51,12 +51,10 @@ export default function BatchUploader({
 
   const doUpload = useCallback(async (item: BatchItem & { file: File }) => {
     try {
-      const blob = await upload(`posts/${item.file.name}`, item.file, {
-        access: "public",
-        handleUploadUrl: "/api/media/upload",
-        onUploadProgress: (p) => patchItem(item.id, { progress: Math.round(p.percentage) }),
-      });
-      patchItem(item.id, { status: "enviado", url: blob.url, progress: 100 });
+      // Mesmo envio robusto do Post Único: vigia anti-travamento + rota
+      // alternativa pelo servidor (até 4 MB). Nunca fica preso em 0%.
+      const url = await uploadMediaFile(item.file, (pct) => patchItem(item.id, { progress: pct }));
+      patchItem(item.id, { status: "enviado", url, progress: 100 });
     } catch (e: any) {
       patchItem(item.id, { status: "erro", error: e?.message || "Falha no envio." });
     }
@@ -65,10 +63,13 @@ export default function BatchUploader({
   const filesRef = useRef(new Map<number, File>());
 
   function onPickFiles(list: FileList | File[] | null) {
+    // Copiar ANTES de limpar o input: vindo do clique, `list` é o FileList
+    // VIVO do input e limpar `input.value` o esvaziaria (a seleção se
+    // perdia no clique; no arrastar funcionava — dataTransfer é separado).
+    const files = list ? Array.from(list) : [];
     if (fileRef.current) fileRef.current.value = "";
-    if (!list || !list.length) return;
+    if (!files.length) return;
     setErr(null);
-    const files = Array.from(list);
     for (const f of files) {
       const ferr = validateUploadFile({ name: f.name, size: f.size, type: f.type });
       if (ferr) { setErr(ferr); return; }
@@ -79,7 +80,7 @@ export default function BatchUploader({
       return {
         id,
         name: f.name,
-        kind: f.type.startsWith("video/") ? "video" as const : "image" as const,
+        kind: contentTypeForFile(f.name, f.type).startsWith("video/") ? "video" as const : "image" as const,
         preview: URL.createObjectURL(f),
         status: "enviando" as const,
         progress: 0,
@@ -120,7 +121,7 @@ export default function BatchUploader({
       <input
         ref={fileRef}
         type="file"
-        accept="image/*,video/*"
+        accept={ACCEPT_ATTR}
         multiple
         style={{ display: "none" }}
         onChange={(e) => onPickFiles(e.target.files)}
@@ -136,7 +137,7 @@ export default function BatchUploader({
         onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
       >
         <div className="dz-title">Arraste ou clique para escolher</div>
-        <div className="dz-sub">Imagens (.jpg, .png) ou Vídeos (.mp4) — até {MAX_FILE_MB} MB por arquivo. Cada arquivo vira um post.</div>
+        <div className="dz-sub">Imagens (.jpg, .png, .webp) ou Vídeos (.mp4) — até {MAX_FILE_MB} MB por arquivo. Cada arquivo vira um post.</div>
       </div>
       {err && <div className="alert erro">{err}</div>}
       {items.length > 0 && (
@@ -155,8 +156,9 @@ export default function BatchUploader({
                 {it.status === "enviando" && <span className="upstatus enviando">Enviando… {it.progress}%</span>}
                 {it.status === "enviado" && <span className="upstatus ok">Enviado ✓</span>}
                 {it.status === "erro" && (
-                  <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                  <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <span className="upstatus erro">Erro no envio</span>
+                    {it.error && <span className="sub" style={{ margin: 0 }}>{it.error}</span>}
                     <button type="button" className="btn sec small" onClick={() => retry(it)}>Tentar de novo</button>
                   </span>
                 )}

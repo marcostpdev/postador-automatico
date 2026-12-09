@@ -13,6 +13,59 @@ export const MAX_MEDIA_PER_POST = 10;
 export const MAX_FILE_BYTES = 60 * 1024 * 1024; // 60 MB por arquivo
 export const MAX_FILE_MB = 60;
 
+// Teto do envio ALTERNATIVO pelo servidor (POST /api/media/direct): o arquivo
+// passa pela função serverless, cujo corpo de requisição na Vercel é ~4,5 MB.
+// Fotos de galeria (jpg/png/webp) quase sempre ficam abaixo disso; vídeos e
+// arquivos maiores usam o envio direto navegador→Blob.
+export const SERVER_UPLOAD_MAX_BYTES = 4 * 1024 * 1024; // 4 MB
+export const SERVER_UPLOAD_MAX_MB = 4;
+
+// accept do <input type="file">: além de image/* e video/*, as extensões
+// explícitas ajudam os seletores de arquivo (principalmente Android) a
+// enxergar .webp/.mp4 que às vezes vêm sem MIME confiável.
+export const ACCEPT_ATTR = "image/*,video/*,.jpg,.jpeg,.png,.webp,.gif,.mp4,.mov,.webm";
+
+// Extensão → MIME, para arquivos cujo navegador não informa o tipo
+// (type vazio ou application/octet-stream — acontece com .webp em alguns
+// aparelhos). Sem isso, a validação e o Blob recusariam um arquivo válido.
+export const EXT_CONTENT_TYPES: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  svg: "image/svg+xml",
+  avif: "image/avif",
+  mp4: "video/mp4",
+  m4v: "video/x-m4v",
+  mov: "video/quicktime",
+  webm: "video/webm",
+};
+
+export function fileExtension(name: string): string {
+  const m = /\.([a-z0-9]+)$/i.exec(name || "");
+  return m ? m[1].toLowerCase() : "";
+}
+
+// MIME efetivo do arquivo: usa o tipo do navegador; se ele vier vazio ou
+// genérico, deduz pela extensão.
+export function contentTypeForFile(name: string, type: string): string {
+  if (type && type !== "application/octet-stream") return type;
+  return EXT_CONTENT_TYPES[fileExtension(name)] || type || "application/octet-stream";
+}
+
+// É foto ou vídeo? Aceita pelo MIME e, na falta dele, pela extensão.
+export function isMediaFile(name: string, type: string): boolean {
+  if (type.startsWith("image/") || type.startsWith("video/")) return true;
+  return fileExtension(name) in EXT_CONTENT_TYPES;
+}
+
+// O arquivo cabe no envio alternativo pelo servidor?
+export function canUseServerFallback(size: number): boolean {
+  return size > 0 && size <= SERVER_UPLOAD_MAX_BYTES;
+}
+
 // O armazenamento de arquivos (Vercel Blob) está conectado?
 // Sem BLOB_READ_WRITE_TOKEN, a área de upload da galeria fica desativada
 // com aviso — e o campo de URLs continua funcionando normalmente.
@@ -25,7 +78,7 @@ export type UploadCandidate = { name: string; size: number; type: string };
 // Valida UM arquivo escolhido na galeria. Devolve a mensagem de erro em
 // pt-BR, ou null quando o arquivo pode subir.
 export function validateUploadFile(file: UploadCandidate): string | null {
-  if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+  if (!isMediaFile(file.name, file.type)) {
     return `“${file.name}” não é foto nem vídeo. Escolha um arquivo de imagem ou vídeo.`;
   }
   if (file.size > MAX_FILE_BYTES) {
