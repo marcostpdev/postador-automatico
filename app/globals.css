@@ -110,3 +110,12 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04
 .chip button{background:#7f1d1d;color:#fff;border:0;border-radius:50%;width:18px;height:18px;line-height:1;cursor:pointer;font-size:12px;padding:0}
 .todaydot{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--primary);color:#fff;font-weight:700;font-size:13px}
 .avatarini{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--primary);color:#fff;font-weight:800;flex:none}
+
+/* ===== Fase 3: Respostas/Links/Bio/Insights/Inbox (acréscimos) ===== */
+.phone{border:2px solid var(--border);border-radius:36px;padding:10px;max-width:340px;margin:0 auto;min-height:520px;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.funnel{display:flex;flex-direction:column;gap:6px}
+.funnel-step{background:#120e2b;border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.funnel-step:nth-child(2){margin-left:14px}.funnel-step:nth-child(3){margin-left:28px}.funnel-step:nth-child(4){margin-left:42px}
+.chatlist{display:flex;flex-direction:column}
+.chatitem{display:flex;gap:10px;align-items:flex-start;padding:10px;border-bottom:1px solid var(--border);border-radius:10px}
+.chatmsg{background:#120e2b;border:1px solid var(--border);border-radius:12px;padding:10px 12px;max-width:85%}

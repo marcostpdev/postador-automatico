@@ -165,18 +165,34 @@ export class MetaClient {
     return true;
   }
 
-  async pageInsights(pageId: string, pageToken: string) {
+  async pageInsights(pageId: string, pageToken: string, period = "day") {
     const data = await this.get(`/${pageId}/insights`, pageToken, {
-      metric: "page_impressions_unique,page_post_engagements,page_fans",
-      period: "day",
+      metric: "page_impressions_unique,page_post_engagements,page_fans,page_views_total,page_video_views,page_fan_adds_unique,page_fan_removes_unique",
+      period,
     });
     const out: Record<string, number> = {};
     for (const m of data.data || []) {
       const v = m.values?.[m.values.length - 1]?.value;
       if (typeof v === "number") out[m.name] = v;
+      else if (v && typeof v === "object") out[m.name] = Object.values(v).reduce((a: number, b: any) => a + (typeof b === "number" ? b : 0), 0);
     }
     const about = await this.get(`/${pageId}`, pageToken, { fields: "fan_count,followers_count,name" }).catch(() => ({}));
-    return { metrics: out, fanCount: about.fan_count ?? null, followersCount: about.followers_count ?? null };
+    return { metrics: { ...out, viewsTotal: out["page_views_total"] ?? 0, videoViews: out["page_video_views"] ?? 0 }, fanCount: about.fan_count ?? null, followersCount: about.followers_count ?? null };
+  }
+
+  async postInsights(postId: string, token: string): Promise<Record<string, number>> {
+    try {
+      const data = await this.get(`/${postId}/insights`, token, {
+        metric: "post_impressions_unique,post_engaged_users,post_clicks,post_reactions_by_type_total",
+      });
+      const out: Record<string, number> = {};
+      for (const m of data.data || []) {
+        const v = m.values?.[m.values.length - 1]?.value;
+        if (typeof v === "number") out[m.name] = v;
+        else if (v && typeof v === "object") out[m.name] = Object.values(v).reduce((a: number, b: any) => a + (typeof b === "number" ? b : 0), 0);
+      }
+      return out;
+    } catch { return {}; }
   }
 
   async pageConversations(pageId: string, pageToken: string) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { generateCode, isValidHttpUrl } from "@/lib/shorten";
+import { generateCode, isValidHttpUrl, classifyDevice, referrerHost } from "@/lib/shorten";
 
 describe("encurtador", () => {
   it("gera códigos do tamanho certo e sem caracteres ambíguos", () => {
@@ -14,5 +14,19 @@ describe("encurtador", () => {
     expect(isValidHttpUrl("http://exemplo.com")).toBe(true);
     expect(isValidHttpUrl("javascript:alert(1)")).toBe(false);
     expect(isValidHttpUrl("não é url")).toBe(false);
+  });
+  it("classifica dispositivo", () => {
+    expect(classifyDevice("Mozilla iPad")).toBe("Tablet");
+    expect(classifyDevice("Tablet Android")).toBe("Tablet");
+    expect(classifyDevice("Mozilla iPhone Mobile")).toBe("Celular");
+    expect(classifyDevice("Android")).toBe("Celular");
+    expect(classifyDevice("")).toBe("Outro");
+    expect(classifyDevice("Mozilla Windows NT")).toBe("Computador");
+  });
+  it("extrai host do referrer", () => {
+    expect(referrerHost("https://www.google.com/search")).toBe("www.google.com");
+    expect(referrerHost(null)).toBe("Direto");
+    expect(referrerHost("")).toBe("Direto");
+    expect(referrerHost("invalido")).toBe("Direto");
   });
 });

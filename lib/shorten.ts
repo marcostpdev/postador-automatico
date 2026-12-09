@@ -17,3 +17,15 @@ export function isValidHttpUrl(u: string): boolean {
     return false;
   }
 }
+
+export function classifyDevice(userAgent: string): "Celular" | "Tablet" | "Computador" | "Outro" {
+  if (!userAgent || !userAgent.trim()) return "Outro";
+  const ua = userAgent;
+  if (/iPad|Tablet/i.test(ua)) return "Tablet";
+  if (/Mobile|Android|iPhone/i.test(ua)) return "Celular";
+  return "Computador";
+}
+export function referrerHost(referrer: string | null): string {
+  if (!referrer || !referrer.trim()) return "Direto";
+  try { return new URL(referrer).host || "Direto"; } catch { return "Direto"; }
+}

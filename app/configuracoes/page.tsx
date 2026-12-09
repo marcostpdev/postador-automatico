@@ -70,7 +70,8 @@ export default function Configuracoes() {
         <button className="btn" disabled={busy} onClick={saveApi}>{busy ? "Validando na Meta…" : "Salvar e validar"}</button>
       </div>
       <div className="card">
-        <h2>Grade de horários</h2>
+        <h2>Grade de horários (geral/reserva)</h2>
+        <p className="helptext">As grades por Página ficam em Contas Conectadas → botão Horários de cada Página; esta grade geral é usada quando a Página não tem grade própria.</p>
         <label>Horários separados por vírgula (usados na opção “grade” do Agendar Post)</label>
         <input value={grid} onChange={(e) => setGrid(e.target.value)} placeholder="09:00,12:30,19:00" />
         <h2 style={{ marginTop: 18 }}>Link na Bio</h2>
