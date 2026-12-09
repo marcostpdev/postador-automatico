@@ -1,0 +1,27 @@
+import { describe, it, expect } from "vitest";
+import { nextRepeat, planNextRepeat, isDue, nextSlot } from "@/lib/schedule";
+
+describe("agendamento e repetição", () => {
+  it("calcula a próxima repetição somando os dias", () => {
+    const d = new Date("2026-12-10T10:00:00");
+    expect(nextRepeat(d, 7).toISOString()).toBe(new Date("2026-12-17T10:00:00").toISOString());
+  });
+  it("não repete sem intervalo ou depois do limite", () => {
+    const d = new Date("2026-12-10T10:00:00");
+    expect(planNextRepeat({ scheduledAt: d, everyDays: null })).toBeNull();
+    expect(planNextRepeat({ scheduledAt: d, everyDays: 30, until: new Date("2026-12-20") })).toBeNull();
+    expect(planNextRepeat({ scheduledAt: d, everyDays: 5, until: new Date("2026-12-20") })?.getDate()).toBe(15);
+  });
+  it("detecta post vencido", () => {
+    const now = new Date("2026-12-10T12:00:00");
+    expect(isDue(new Date("2026-12-10T11:59:00"), now)).toBe(true);
+    expect(isDue(new Date("2026-12-10T12:01:00"), now)).toBe(false);
+  });
+  it("grade de horários: próximo horário livre", () => {
+    const from = new Date("2026-12-10T10:00:00");
+    const slot = nextSlot(["09:00", "12:30", "19:00"], from);
+    expect(slot.getHours()).toBe(12); expect(slot.getMinutes()).toBe(30);
+    const slot2 = nextSlot(["09:00"], new Date("2026-12-10T20:00:00"));
+    expect(slot2.getDate()).toBe(11); expect(slot2.getHours()).toBe(9);
+  });
+});
