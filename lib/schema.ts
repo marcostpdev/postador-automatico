@@ -12,6 +12,7 @@ export const accounts = pgTable("accounts", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   fbUserId: text("fb_user_id"),
+  fbPictureUrl: text("fb_picture_url"),
   userToken: text("user_token"),
   longToken: text("long_token"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

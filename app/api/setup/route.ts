@@ -5,7 +5,8 @@ import { requireAuth } from "@/lib/auth";
 // Cria as tabelas (idempotente). Rode uma vez após conectar o banco: POST /api/setup
 const DDL = `
 CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY, value text NOT NULL DEFAULT '');
-CREATE TABLE IF NOT EXISTS accounts (id serial PRIMARY KEY, name text NOT NULL, fb_user_id text, user_token text, long_token text, created_at timestamp NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS accounts (id serial PRIMARY KEY, name text NOT NULL, fb_user_id text, fb_picture_url text, user_token text, long_token text, created_at timestamp NOT NULL DEFAULT now());
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS fb_picture_url text;
 CREATE TABLE IF NOT EXISTS pages (id serial PRIMARY KEY, fb_page_id text NOT NULL UNIQUE, name text NOT NULL, category text, page_token text, account_id integer, active boolean NOT NULL DEFAULT true, created_at timestamp NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS page_groups (id serial PRIMARY KEY, name text NOT NULL, created_at timestamp NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS page_group_pages (group_id integer NOT NULL, page_id integer NOT NULL, PRIMARY KEY (group_id, page_id));

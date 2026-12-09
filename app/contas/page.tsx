@@ -19,7 +19,27 @@ export default function Contas() {
     const d = await api("/api/accounts");
     setAccounts(d.accounts || []); setPages(d.pages || []);
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    // Retorno do login com o Facebook: a rota de callback volta para cá com
+    // oauth_ok (nº de Páginas) ou oauth_erro (mensagem amigável).
+    const qs = new URLSearchParams(window.location.search);
+    const ok = qs.get("oauth_ok");
+    const erro = qs.get("oauth_erro");
+    if (ok) setMsg({ tipo: "ok", texto: `Conta conectada pelo Facebook! ${ok} Página(s) importada(s).` });
+    if (erro) setMsg({ tipo: "erro", texto: erro });
+    if (ok || erro) window.history.replaceState({}, "", window.location.pathname);
+  }, []);
+
+  async function removerConta(a: any) {
+    const dela = pages.filter((p) => p.accountId === a.id).length;
+    if (!window.confirm(`Remover a conta “${a.name}”${dela ? ` e as ${dela} Página(s) dela` : ""} deste painel? Os posts já publicados no Facebook NÃO serão apagados.`)) return;
+    setBusy(true); setMsg(null);
+    const r = await api("/api/accounts/remove", { method: "POST", body: JSON.stringify({ accountId: a.id }) });
+    setBusy(false);
+    if (r.ok) { setMsg({ tipo: "ok", texto: `Conta “${a.name}” removida (${r.removedPages} Página(s) desconectada(s)).` }); load(); }
+    else setMsg({ tipo: "erro", texto: r.error });
+  }
 
   async function importar() {
     setBusy(true); setMsg(null);
@@ -55,10 +75,15 @@ export default function Contas() {
   return (
     <div>
       <h1>Contas Conectadas</h1>
-      <p className="sub">Conecte sua conta para importar todas as suas Páginas de uma vez, ou conecte uma Página manualmente. Antes, salve o App ID e a Chave secreta em <a href="/configuracoes">Configurações</a> (passo 1 do <a href="/guia">Guia</a>).</p>
+      <p className="sub">Conecte quantos perfis do Facebook quiser — sem limite. Cada perfil entra como uma conta separada, com as Páginas dele. Antes, salve o App ID e a Chave secreta em <a href="/configuracoes">Configurações</a> (passo 1 do <a href="/guia">Guia</a>).</p>
       {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
       <div className="card">
-        <h2>Importar Páginas da conta</h2>
+        <h2>Adicionar conta</h2>
+        <p>Entre com um perfil do Facebook e aceite as permissões: as Páginas daquele perfil são importadas automaticamente, sem colar token. Dá para conectar vários perfis — o seu perfil principal pode ficar parado enquanto outro perfil publica.</p>
+        <a className="btn" href="/api/accounts/oauth/start">{accounts.length ? "Adicionar outra conta com Facebook" : "Adicionar conta com Facebook"}</a>
+      </div>
+      <div className="card">
+        <h2>Importar Páginas da conta (com token)</h2>
         <label>Nome da conta (apelido)</label>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Minha conta principal" />
         <label>Token de usuário (do Graph API Explorer)</label>
@@ -80,14 +105,39 @@ export default function Contas() {
         <button className="btn sec small" onClick={() => setAll(false)}>Desativar Todas</button>
       </div>
 
-      {accounts.map((a: any) => (
-        <div key={a.id} className="card">
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <span><strong>Facebook — Conectado ✓</strong> · {a.name}</span>
-            <button className="btn sec small" onClick={load}>Atualizar</button>
+      {accounts.map((a: any) => {
+        const dela = pages.filter((p) => p.accountId === a.id);
+        return (
+          <div key={a.id} className="card">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <span className="row" style={{ gap: 10 }}>
+                {a.fbPictureUrl
+                  ? <img src={a.fbPictureUrl} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
+                  : <span className="avatarini">{(a.name || "?").trim().charAt(0).toUpperCase()}</span>}
+                <span>
+                  <strong>{a.name}</strong>
+                  <br />
+                  <span className="badge publicado">Facebook — Conectado ✓</span>{" "}
+                  <span className="sub" style={{ margin: 0 }}>{dela.length} Página(s)</span>
+                </span>
+              </span>
+              <span className="row">
+                <button className="btn sec small" onClick={load}>Atualizar</button>
+                <button className="btn danger small" disabled={busy} onClick={() => removerConta(a)}>Remover conta</button>
+              </span>
+            </div>
+            {dela.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                {dela.map((p) => (
+                  <span key={p.id} className="badge sec" style={{ marginRight: 6, background: "var(--card2)", color: "var(--text)", border: "1px solid var(--border)" }}>
+                    {p.name}{p.active ? "" : " (inativa)"}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      ))}
+        );
+      })}
       {accounts.length === 0 && pages.length > 0 && (
         <div className="card">
           <div className="row" style={{ justifyContent: "space-between" }}>

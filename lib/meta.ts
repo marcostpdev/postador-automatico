@@ -13,6 +13,9 @@ type FetchFn = typeof fetch;
 
 export class MetaError extends Error {
   code?: number;
+  // true quando a mensagem já é a versão amigável em pt-BR (segura para
+  // mostrar ao usuário); false quando é a mensagem crua vinda da Meta.
+  translated = false;
   constructor(message: string, code?: number) {
     super(message);
     this.code = code;
@@ -22,11 +25,21 @@ export class MetaError extends Error {
 function traduzErro(e: any): MetaError {
   const msg: string = e?.error?.message || e?.message || "Erro desconhecido da Meta";
   const code: number | undefined = e?.error?.code;
-  if (code === 190) return new MetaError("Token inválido ou expirado. Gere um token novo e tente novamente.", code);
-  if (code === 200 || code === 10)
-    return new MetaError("Sem permissão para esta ação. Confira as permissões do token (pages_manage_posts, pages_read_engagement).", code);
-  if (/client secret/i.test(msg))
-    return new MetaError("A Meta recusou a Chave secreta (App Secret). Copie a chave inteira em Configurações → Básico do seu app e salve de novo.", code);
+  if (code === 190) {
+    const err = new MetaError("Token inválido ou expirado. Gere um token novo e tente novamente.", code);
+    err.translated = true;
+    return err;
+  }
+  if (code === 200 || code === 10) {
+    const err = new MetaError("Sem permissão para esta ação. Confira as permissões do token (pages_manage_posts, pages_read_engagement).", code);
+    err.translated = true;
+    return err;
+  }
+  if (/client secret/i.test(msg)) {
+    const err = new MetaError("A Meta recusou a Chave secreta (App Secret). Copie a chave inteira em Configurações → Básico do seu app e salve de novo.", code);
+    err.translated = true;
+    return err;
+  }
   return new MetaError(msg, code);
 }
 
@@ -87,6 +100,18 @@ export class MetaClient {
     return { appId: app.id as string, appName: (app.name as string) || "" };
   }
 
+  // Troca o código do login OAuth (Login do Facebook) por um token de
+  // usuário curto. O redirect_uri precisa ser EXATAMENTE o usado no diálogo.
+  async exchangeCodeForToken(appId: string, appSecret: string, code: string, redirectUri: string) {
+    const data = await this.request("/oauth/access_token", {
+      client_id: appId,
+      client_secret: appSecret,
+      redirect_uri: redirectUri,
+      code,
+    });
+    return data.access_token as string;
+  }
+
   // Troca o token curto do usuário por um de longa duração (~60 dias).
   async exchangeLongLivedToken(appId: string, appSecret: string, shortToken: string) {
     const data = await this.request("/oauth/access_token", {
@@ -99,7 +124,7 @@ export class MetaClient {
   }
 
   async me(token: string) {
-    return this.get("/me", token, { fields: "id,name" });
+    return this.get("/me", token, { fields: "id,name,picture" });
   }
 
   // Importa as Páginas administradas (me/accounts, seguindo paginação).
