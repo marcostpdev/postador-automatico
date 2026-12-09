@@ -190,7 +190,7 @@ O painel tem o guia completo em **Guia da API Meta**. Em resumo:
 developers.facebook.com → criar app tipo Empresa → Configurações → Básico
 (App ID + Chave secreta) → Graph API Explorer com as permissões
 `pages_show_list, pages_read_engagement, pages_manage_posts,
-pages_read_user_content` → colar o token em Contas Conectadas.
+pages_manage_engagement` → colar o token em Contas Conectadas.
 
 ## Limitações honestas
 

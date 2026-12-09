@@ -14,7 +14,7 @@ export default function Guia() {
         <ol>
           <li>No site da Meta, abra o <strong>Graph API Explorer</strong> (Ferramentas).</li>
           <li>Selecione o seu app e clique em <strong>Gerar token de acesso</strong>.</li>
-          <li>Adicione as permissões: <span className="mono">pages_show_list, pages_read_engagement, pages_manage_posts, pages_read_user_content</span> (e <span className="mono">pages_messaging</span> se for usar mensagens).</li>
+          <li>Adicione as permissões: <span className="mono">pages_show_list, pages_read_engagement, pages_manage_posts, pages_manage_engagement</span> (e <span className="mono">pages_messaging</span> se for usar mensagens).</li>
           <li>Copie o token gerado.</li>
         </ol></div>
       <div className="card"><h2>Passo 3 · Importar suas Páginas</h2>
