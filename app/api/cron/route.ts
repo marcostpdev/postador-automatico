@@ -3,7 +3,7 @@ import { checkCronSecret } from "@/lib/cron-auth";
 
 // Rota do robô publicador.
 //
-// Quem chama (a cada 5 minutos): um agendador externo gratuito
+// Quem chama (a cada 1 minuto): um agendador externo gratuito
 // (ex.: cron-job.org) — ver "Robô automático" em Configurações e no README.
 // O Vercel Cron também pode chamar (reserva diária no vercel.json).
 //

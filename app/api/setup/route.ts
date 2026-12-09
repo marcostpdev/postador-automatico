@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS link_clicks (id serial PRIMARY KEY, link_id integer N
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS batch_id text;
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS delete_at timestamp;
 ALTER TABLE posts ADD COLUMN IF NOT EXISTS deleted_at timestamp;
+CREATE INDEX IF NOT EXISTS posts_status_scheduled_idx ON posts (status, scheduled_at);
+CREATE INDEX IF NOT EXISTS posts_status_second_comment_idx ON posts (status, second_comment_at);
+CREATE INDEX IF NOT EXISTS posts_status_delete_idx ON posts (status, delete_at);
 ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS name text;
 ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS listen_on text DEFAULT 'comentario';
 ALTER TABLE auto_rules ADD COLUMN IF NOT EXISTS public_replies text;

@@ -39,7 +39,7 @@ seu e o código no seu GitHub.
 - **Insights** — curtidas, seguidores, alcance e engajamento básicos por
   Página.
 - **Guia da API Meta** — passo a passo dentro do painel.
-- **Robô publicador** — a cada 5 minutos publica os posts vencidos, posta os
+- **Robô publicador** — a cada 1 minuto publica os posts vencidos, posta os
   comentários automáticos e agenda as repetições. Quem chama o robô é um
   **agendador externo gratuito** (cron-job.org), porque o Vercel Cron do
   plano Hobby é limitado — ver a seção “Robô automático” abaixo.
@@ -52,7 +52,7 @@ seu e o código no seu GitHub.
 | Banco | **Postgres** via `DATABASE_URL` (Neon, oferecido na Vercel em Storage/Marketplace) |
 | Arquivos | **Vercel Blob** via `BLOB_READ_WRITE_TOKEN` — fotos/vídeos enviados da galeria do celular (upload direto do navegador, sem passar pela função serverless) |
 | ORM | **Drizzle** (schema em `lib/schema.ts`, migração em `drizzle/`) |
-| Robô | Rota `GET`/`POST /api/cron` protegida por `CRON_SECRET`, chamada a cada 5 min por um **agendador externo gratuito** (cron-job.org); o `vercel.json` mantém só um cron diário de reserva (limite do plano Hobby) |
+| Robô | Rota `GET`/`POST /api/cron` protegida por `CRON_SECRET`, chamada a cada 1 min por um **agendador externo gratuito** (cron-job.org); o `vercel.json` mantém só um cron diário de reserva (limite do plano Hobby) |
 | Meta | Graph API `v21.0`, só no servidor (`lib/meta.ts`) |
 | Acesso ao painel | Senha única em `PAINEL_SENHA` + cookie de sessão (painel pessoal, um usuário) |
 
@@ -107,7 +107,7 @@ npm run build
    - Salve o **App ID/Secret** (o painel valida na Meta).
    - Em **Contas Conectadas**, cole o token do Graph API Explorer e importe
      suas Páginas.
-5. **Agendador externo (robô a cada 5 minutos).** Siga a seção
+5. **Agendador externo (robô a cada 1 minuto).** Siga a seção
    “Robô automático” logo abaixo — sem esse cadastro, o robô só roda pelo
    botão manual ou 1 vez por dia.
 6. **Armazenamento de arquivos (opcional, para a galeria).** Siga a seção
@@ -116,13 +116,13 @@ npm run build
 
 ## Robô automático (agendador externo gratuito)
 
-O robô vive na rota `/api/cron` e precisa ser **chamado** a cada 5 minutos
+O robô vive na rota `/api/cron` e precisa ser **chamado** a cada 1 minuto
 para publicar os posts vencidos. Quem faz essa chamada é um agendador
 externo gratuito, o **cron-job.org**:
 
 **Por que não o Vercel Cron?** No plano **Hobby** (gratuito) da Vercel, cron
-só pode rodar **1 vez por dia** — um agendamento de 5 em 5 minutos
-(`*/5 * * * *`) é recusado/limitado nesse plano e exigiria o plano Pro. Por
+só pode rodar **1 vez por dia** — um agendamento de 1 em 1 minuto
+(`* * * * *`) é recusado/limitado nesse plano e exigiria o plano Pro. Por
 isso o `vercel.json` mantém apenas um cron **diário de reserva**
 (`0 12 * * *`, 12:00 UTC) e o caminho principal é o agendador externo.
 
@@ -135,7 +135,7 @@ isso o `vercel.json` mantém apenas um cron **diário de reserva**
 2. Crie uma conta grátis em **cron-job.org** e entre no painel.
 3. Clique em **Create cronjob**.
 4. Cole a **URL completa** copiada do painel (ela já contém o segredo).
-5. Método: **GET**. Intervalo: **a cada 5 minutos** (every 5 minutes).
+5. Método: **GET**. Intervalo: **a cada 1 minuto** (every 1 minute).
 6. Salve e clique em **Run now** para testar na hora. Volte ao painel em
    Configurações: o bloco mostra a **última execução** do robô (data/hora e
    quantos posts publicaram/falharam).
@@ -150,7 +150,7 @@ atualize a URL no cron-job.org.
 
 **Alternativas:** o botão **“Rodar robô agora”** (Dashboard/Fila) publica na
 hora, sem agendador; e no plano **Pro** da Vercel dá para voltar o cron de
-5 em 5 minutos no `vercel.json` e dispensar o serviço externo.
+1 em 1 minuto no `vercel.json` e dispensar o serviço externo.
 
 ## Arquivos da galeria (Vercel Blob)
 
@@ -229,6 +229,6 @@ components/     casca do painel (menu em grupos) e utilidades do cliente
 lib/            schema do banco, cliente da Meta, robô, agendamento, autenticação, regras de mídia
 drizzle/        migração SQL gerada
 tests/          testes com a Graph API simulada (vitest)
-vercel.json     cron diário de reserva para /api/cron (o de 5 em 5 min é o agendador externo)
+vercel.json     cron diário de reserva para /api/cron (o de 1 em 1 min é o agendador externo)
 .env.example    todas as variáveis explicadas
 ```

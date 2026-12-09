@@ -1,5 +1,5 @@
 import {
-  pgTable, serial, text, integer, boolean, timestamp, jsonb, primaryKey,
+  pgTable, serial, text, integer, boolean, timestamp, jsonb, primaryKey, index,
 } from "drizzle-orm/pg-core";
 
 // Configurações chave/valor (App ID, App Secret, nome do perfil da bio etc.)
@@ -69,7 +69,13 @@ export const posts = pgTable("posts", {
   parentId: integer("parent_id"),
   publishedAt: timestamp("published_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => [
+  // O robô roda a cada 1 min e busca vencidos por (status, horário) nas três
+  // filas: posts, 2ºs comentários e exclusões programadas.
+  index("posts_status_scheduled_idx").on(t.status, t.scheduledAt),
+  index("posts_status_second_comment_idx").on(t.status, t.secondCommentAt),
+  index("posts_status_delete_idx").on(t.status, t.deleteAt),
+]);
 
 export const templates = pgTable("templates", {
   id: serial("id").primaryKey(),

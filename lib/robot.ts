@@ -7,7 +7,7 @@ import { renderPostText } from "./text";
 type PostRow = typeof schema.posts.$inferSelect;
 
 // Robô publicador: chamado em /api/cron pelo agendador externo gratuito
-// (ex.: cron-job.org, a cada 5 min) ou pelo botão "Rodar robô agora".
+// (ex.: cron-job.org, a cada 1 min) ou pelo botão "Rodar robô agora".
 // Publica posts vencidos, primeiro/segundo comentários e repetições.
 // Ao final, registra a última execução em settings (robot_last_run) para o
 // painel mostrar em Configurações — sem detalhes internos e sem segredos.
@@ -126,7 +126,7 @@ export type PublishNowResult = {
 // publica na mesma requisição, na ordem do horário, reutilizando exatamente
 // a lógica do robô (publishOnePost). Para não estourar o tempo da função,
 // respeita um orçamento (budgetMs): esgotado o orçamento, para de começar
-// posts novos e o restante fica para o robô (cron de 5 min / "Rodar robô
+// posts novos e o restante fica para o robô (cron de 1 min / "Rodar robô
 // agora") — o chamador avisa isso ao usuário. published + failed + pending
 // sempre somam ids.length.
 export async function publishPostsNow(
@@ -166,10 +166,14 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
   const db = getDb();
   const result: RobotResult = { published: 0, failed: 0, comments: 0, secondComments: 0, repeats: 0, deleted: 0, details: [] };
 
+  // Tudo que está vencido entra, um post por página por vez (sem trava de
+  // lote), do mais antigo para o mais novo — com o limite da rodada, o que
+  // não couber sai na próxima execução (o cron roda a cada 1 min).
   const due = await db
     .select()
     .from(schema.posts)
     .where(and(eq(schema.posts.status, "agendado"), lte(schema.posts.scheduledAt, now)))
+    .orderBy(asc(schema.posts.scheduledAt))
     .limit(20);
 
   for (const post of due) {

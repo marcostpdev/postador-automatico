@@ -59,7 +59,7 @@ describe("POST /api/posts — Publicar Agora de verdade", () => {
     expect(body.created).toHaveLength(2);
     expect(publishPostsNowMock).toHaveBeenCalledTimes(1);
     expect(publishPostsNowMock.mock.calls[0][0]).toEqual(body.created);
-    expect(body.publishNow).toEqual({ published: 2, failed: 0, pending: 0 });
+    expect(body.publishNow).toEqual({ published: 2, failed: 0, pending: 0, scheduledLater: 0 });
   });
 
   it("agendamento comum: NÃO publica na hora e a resposta não traz resumo", async () => {
@@ -87,6 +87,54 @@ describe("POST /api/posts — Publicar Agora de verdade", () => {
     const res = await POST(req({ pageIds: [1], message: "Oi!", publishNow: true }));
     const body = await res.json();
     expect(body.ok).toBe(true);
-    expect(body.publishNow).toEqual({ published: 0, failed: 0, pending: 1 });
+    expect(body.publishNow).toEqual({ published: 0, failed: 0, pending: 1, scheduledLater: 0 });
+  });
+
+  it("intervalo entre páginas no agendamento: cada página guarda seu horário escalonado, na ordem de seleção", async () => {
+    const when = new Date(Date.now() + 3600000);
+    const res = await POST(req({
+      pageIds: [7, 8, 9], message: "Oi!",
+      scheduledAt: when.toISOString(), pageIntervalSeconds: 300,
+    }));
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(h.state.inserted).toHaveLength(3);
+    const times = h.state.inserted.map((v) => new Date(v.scheduledAt).getTime());
+    expect(times[0]).toBe(when.getTime());
+    expect(times[1] - times[0]).toBe(300_000);
+    expect(times[2] - times[0]).toBe(600_000);
+    // Cada post é uma linha por página, com o pageId certo.
+    expect(h.state.inserted.map((v) => v.pageId)).toEqual([7, 8, 9]);
+    expect(publishPostsNowMock).not.toHaveBeenCalled();
+  });
+
+  it("sem intervalo (na hora exata): todas as páginas no mesmo horário", async () => {
+    const when = new Date(Date.now() + 3600000);
+    await POST(req({ pageIds: [7, 8], message: "Oi!", scheduledAt: when.toISOString() }));
+    const times = h.state.inserted.map((v) => new Date(v.scheduledAt).getTime());
+    expect(times).toEqual([when.getTime(), when.getTime()]);
+  });
+
+  it("Publicar Agora com intervalo: a 1ª página sai na hora e as demais ficam agendadas pelo intervalo", async () => {
+    publishPostsNowMock.mockResolvedValue({ published: 1, failed: 0, pending: 0, comments: 0, details: [] });
+    const before = Date.now();
+    const res = await POST(req({
+      pageIds: [7, 8, 9], message: "Oi!", publishNow: true, pageIntervalSeconds: 180,
+    }));
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.created).toHaveLength(3);
+    // Só o post da 1ª página foi para a publicação imediata.
+    expect(publishPostsNowMock).toHaveBeenCalledTimes(1);
+    expect(publishPostsNowMock.mock.calls[0][0]).toEqual([body.created[0]]);
+    expect(body.publishNow).toEqual({ published: 1, failed: 0, pending: 0, scheduledLater: 2 });
+    // E os horários ficaram escalonados de 3 em 3 minutos a partir de agora
+    // (pequena folga: cada página captura o "agora" na sua vez).
+    const times = h.state.inserted.map((v) => new Date(v.scheduledAt).getTime());
+    expect(times[0]).toBeGreaterThanOrEqual(before);
+    expect(times[1] - times[0]).toBeGreaterThanOrEqual(180_000);
+    expect(times[1] - times[0]).toBeLessThan(181_000);
+    expect(times[2] - times[0]).toBeGreaterThanOrEqual(360_000);
+    expect(times[2] - times[0]).toBeLessThan(361_000);
   });
 });

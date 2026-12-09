@@ -160,11 +160,12 @@ export async function POST(req: Request) {
 
   const created: number[] = [];
   // Posts-base do "Publicar Agora" (não as cópias futuras de republicação):
-  // são publicados de verdade ao final desta requisição. A tolerância de 65 s
-  // cobre o intervalo curto entre páginas da aba Compartilhar; quem ficou
-  // para depois continua agendado para o robô.
+  // são publicados de verdade ao final desta requisição. Só entra quem está
+  // marcado para AGORA (tolerância de 30 s): com intervalo entre páginas, a
+  // 1ª página sai na hora e as demais ficam agendadas pelo intervalo — o
+  // resumo as conta em scheduledLater para a mensagem avisar.
   const immediateIds: number[] = [];
-  const immediateCutoff = Date.now() + 65_000;
+  const immediateCutoff = Date.now() + 30_000;
   async function createPost(pageId: number, unit: Unit, t: Date, deleteAt: Date | null, shiftMs: number): Promise<number> {
     const [row] = await db.insert(schema.posts).values({
       pageId,
@@ -188,7 +189,13 @@ export async function POST(req: Request) {
     return row.id;
   }
 
-  const shareIntervalSeconds = itemsMode ? Number(body.shareIntervalSeconds || 0) : 0;
+  // Intervalo entre páginas: a 1ª página sai no horário-base e as demais são
+  // escalonadas por este intervalo, na ordem de seleção (cada post guarda o
+  // seu próprio horário). Vale para o post único (pageIntervalSeconds) e
+  // para itens/Compartilhar (shareIntervalSeconds; pageIntervalSeconds tem
+  // prioridade se os dois vierem). 0 = na hora exata, todas juntas.
+  const intervalSeconds = Math.max(0, Number(body.pageIntervalSeconds ?? body.shareIntervalSeconds ?? 0) || 0);
+  let baseCount = 0;
 
   for (const unit of units) {
     const effDeleteAfter = unit.deleteAfter ?? body.deleteAfter;
@@ -209,11 +216,12 @@ export async function POST(req: Request) {
         times = [];
       }
       if (!times.length) return Response.json({ ok: false, error: "Defina o horário do post." }, { status: 400 });
-      if (shareIntervalSeconds) {
-        times = times.map((t) => new Date(t.getTime() + shareIntervalSeconds * 1000 * pi));
+      if (intervalSeconds) {
+        times = times.map((t) => new Date(t.getTime() + intervalSeconds * 1000 * pi));
       }
       for (const t of times) {
         const baseId = await createPost(pageId, unit, t, deleteAtFrom(t, effDeleteAfter), 0);
+        baseCount++;
         if (publishNow && t.getTime() <= immediateCutoff) immediateIds.push(baseId);
         if (effRepublish) {
           for (let i = 0; i < effRepublish.offsets.length; i++) {
@@ -232,15 +240,22 @@ export async function POST(req: Request) {
   // "Publicar Agora": publica os posts-base AGORA, nesta requisição, com a
   // mesma lógica do robô. Se o orçamento de tempo acabar (muitas páginas),
   // o restante fica "agendado" e vencido para o robô pegar no próximo ciclo
-  // — e o resumo abaixo diz exatamente isso ao usuário. Se a publicação
-  // imediata explodir por inteiro, os posts seguem na fila para o robô.
-  let publishNowSummary: { published: number; failed: number; pending: number } | null = null;
-  if (publishNow && immediateIds.length) {
-    try {
-      const r = await publishPostsNow(immediateIds, { budgetMs: 45_000 });
-      publishNowSummary = { published: r.published, failed: r.failed, pending: r.pending };
-    } catch {
-      publishNowSummary = { published: 0, failed: 0, pending: immediateIds.length };
+  // (pending). Quem foi escalonado pelo intervalo entre páginas NÃO é
+  // pending: está agendado para o seu horário (scheduledLater). O resumo
+  // abaixo diz exatamente isso ao usuário. Se a publicação imediata
+  // explodir por inteiro, os posts seguem na fila para o robô.
+  let publishNowSummary: { published: number; failed: number; pending: number; scheduledLater: number } | null = null;
+  if (publishNow && baseCount) {
+    const scheduledLater = baseCount - immediateIds.length;
+    if (immediateIds.length) {
+      try {
+        const r = await publishPostsNow(immediateIds, { budgetMs: 45_000 });
+        publishNowSummary = { published: r.published, failed: r.failed, pending: r.pending, scheduledLater };
+      } catch {
+        publishNowSummary = { published: 0, failed: 0, pending: immediateIds.length, scheduledLater };
+      }
+    } else {
+      publishNowSummary = { published: 0, failed: 0, pending: 0, scheduledLater };
     }
   }
   return Response.json({ ok: true, created, batchId, ...(publishNowSummary ? { publishNow: publishNowSummary } : {}) });

@@ -70,6 +70,19 @@ const SECOND_DELAYS: [number, string][] = [
   [360, "6 horas"], [720, "12 horas"], [1440, "24 horas"], [2880, "2 dias"], [10080, "7 dias"],
 ];
 
+// Intervalo entre páginas (em segundos): a 1ª página sai no horário
+// escolhido e as demais são escalonadas por este intervalo, na ordem de
+// seleção. 0 = na hora exata, todas juntas.
+const PAGE_INTERVAL_OPTIONS: [string, string][] = [
+  ["0", "Na hora exata (todas juntas)"],
+  ["60", "1 minuto"],
+  ["180", "3 minutos"],
+  ["300", "5 minutos"],
+  ["600", "10 minutos"],
+  ["900", "15 minutos"],
+  ["1800", "30 minutos"],
+];
+
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <label className="check" style={{ gap: 10 }}>
@@ -104,12 +117,13 @@ function FormatSeg({ value, onChange }: { value: string; onChange: (v: string) =
 function publishNowMessage(r: any): { tipo: string; texto: string } {
   const p = r?.publishNow;
   if (!p) {
-    return { tipo: "ok", texto: `${r.created.length} post(s) na fila para publicar agora — o robô publica em até 5 minutos. Veja em Fila de Posts.` };
+    return { tipo: "ok", texto: `${r.created.length} post(s) na fila para publicar agora — o robô publica no próximo ciclo. Veja em Fila de Posts.` };
   }
   const parts: string[] = [];
   if (p.published) parts.push(`✅ ${p.published} post(s) publicado(s) agora no Facebook`);
   if (p.failed) parts.push(`${p.failed} falharam — veja o erro em Fila de Posts (aba Falhas)`);
-  if (p.pending) parts.push(`${p.pending} ficaram na fila e o robô publica em até 5 minutos`);
+  if (p.pending) parts.push(`${p.pending} ficaram vencidos na fila e o robô publica no próximo ciclo`);
+  if (p.scheduledLater) parts.push(`${p.scheduledLater} post(s) agendados pelo intervalo entre páginas`);
   if (!parts.length) parts.push("Nenhum post foi publicado agora");
   return { tipo: p.failed && !p.published ? "erro" : "ok", texto: parts.join(" · ") + "." };
 }
@@ -142,6 +156,7 @@ function SinglePost({
   const [when, setWhen] = useState(initialDate ? `${initialDate}T09:00` : plusHour());
   const [useGrid, setUseGrid] = useState(false);
   const [gridCount, setGridCount] = useState(1);
+  const [pageInterval, setPageInterval] = useState("0");
   const [showOptions, setShowOptions] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [delSel, setDelSel] = useState("");
@@ -193,7 +208,7 @@ function SinglePost({
   function resetAll() {
     setSel([]); setPostType("feed"); setMessage(""); setMediaUrls([]); setPreviewUrls([]);
     setFirstComment(""); setFirstCommentImage([]); setShowSecond(false); setSecondComment("");
-    setSecondDelay(60); setWhen(plusHour()); setUseGrid(false); setGridCount(1);
+    setSecondDelay(60); setWhen(plusHour()); setUseGrid(false); setGridCount(1); setPageInterval("0");
     setDelSel(""); setDelExact(""); setLink("");
     setRepubOn(false); setFirstDeleteMin(60); setRepubRows([]);
     setMediaKey((k) => k + 1);
@@ -227,6 +242,7 @@ function SinglePost({
       mediaUrls,
       postType,
       publishNow: publishNow || undefined,
+      pageIntervalSeconds: Number(pageInterval) || undefined,
       scheduledAt: !publishNow && !useGrid ? (when ? new Date(when).toISOString() : undefined) : undefined,
       useGrid: !publishNow && useGrid ? true : undefined,
       gridCount: !publishNow && useGrid ? gridCount : undefined,
@@ -399,6 +415,12 @@ function SinglePost({
           ) : (
             <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
           )}
+
+          <label style={{ display: "block", marginTop: 10 }}>Intervalo entre páginas</label>
+          <select value={pageInterval} onChange={(e) => setPageInterval(e.target.value)}>
+            {PAGE_INTERVAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <p className="helptext">Com várias páginas, a 1ª sai no horário escolhido e as demais são escalonadas por este intervalo, na ordem de seleção. No "Publicar Agora", a 1ª sai na hora e as demais ficam agendadas pelo intervalo.</p>
 
           <Toggle checked={keep} onChange={toggleKeep} label="Manter legenda e comentário" />
           <p className="helptext">Ligado: a legenda e o 1º comentário continuam preenchidos após publicar/agendar (só o F5 zera).</p>
@@ -674,6 +696,7 @@ const newShareLink = (): ShareLink => ({
 });
 
 const SHARE_INTERVALS: [string, string][] = [
+  ["0", "Na hora exata (todas juntas)"],
   ["10", "10 segundos"], ["20", "20 segundos"], ["30", "30 segundos"], ["45", "45 segundos"],
   ["60", "1 minuto"], ["120", "2 minutos"], ["180", "3 minutos"], ["300", "5 minutos"],
   ["600", "10 minutos"], ["900", "15 minutos"], ["1200", "20 minutos"], ["1800", "30 minutos"],
@@ -682,7 +705,7 @@ const SHARE_INTERVALS: [string, string][] = [
 
 function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; accounts: any[] }) {
   const [sel, setSel] = useState<number[]>([]);
-  const [intervalSel, setIntervalSel] = useState("10");
+  const [intervalSel, setIntervalSel] = useState("0");
   const [customMin, setCustomMin] = useState(0);
   const [customSec, setCustomSec] = useState(30);
   const [links, setLinks] = useState<ShareLink[]>([newShareLink()]);
