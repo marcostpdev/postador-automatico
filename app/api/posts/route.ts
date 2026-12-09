@@ -3,6 +3,11 @@ import { getDb, schema } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
 import { nextGridSlot, nextGridSlotZoned, nextSlot } from "@/lib/schedule";
+import { publishPostsNow } from "@/lib/robot";
+
+// "Publicar Agora" publica de verdade dentro desta requisição (várias
+// chamadas à Meta, ~3 s cada): damos o maior tempo de função disponível.
+export const maxDuration = 60;
 
 export async function GET() {
   const denied = await requireAuth();
@@ -154,7 +159,13 @@ export async function POST(req: Request) {
   }
 
   const created: number[] = [];
-  async function createPost(pageId: number, unit: Unit, t: Date, deleteAt: Date | null, shiftMs: number) {
+  // Posts-base do "Publicar Agora" (não as cópias futuras de republicação):
+  // são publicados de verdade ao final desta requisição. A tolerância de 65 s
+  // cobre o intervalo curto entre páginas da aba Compartilhar; quem ficou
+  // para depois continua agendado para o robô.
+  const immediateIds: number[] = [];
+  const immediateCutoff = Date.now() + 65_000;
+  async function createPost(pageId: number, unit: Unit, t: Date, deleteAt: Date | null, shiftMs: number): Promise<number> {
     const [row] = await db.insert(schema.posts).values({
       pageId,
       message: unit.message,
@@ -174,6 +185,7 @@ export async function POST(req: Request) {
       deleteAfterRepeat: !!body.deleteAfterRepeat,
     }).returning();
     created.push(row.id);
+    return row.id;
   }
 
   const shareIntervalSeconds = itemsMode ? Number(body.shareIntervalSeconds || 0) : 0;
@@ -201,7 +213,8 @@ export async function POST(req: Request) {
         times = times.map((t) => new Date(t.getTime() + shareIntervalSeconds * 1000 * pi));
       }
       for (const t of times) {
-        await createPost(pageId, unit, t, deleteAtFrom(t, effDeleteAfter), 0);
+        const baseId = await createPost(pageId, unit, t, deleteAtFrom(t, effDeleteAfter), 0);
+        if (publishNow && t.getTime() <= immediateCutoff) immediateIds.push(baseId);
         if (effRepublish) {
           for (let i = 0; i < effRepublish.offsets.length; i++) {
             const offsetMs = effRepublish.offsets[i] * 60000;
@@ -216,5 +229,19 @@ export async function POST(req: Request) {
       }
     }
   }
-  return Response.json({ ok: true, created, batchId });
+  // "Publicar Agora": publica os posts-base AGORA, nesta requisição, com a
+  // mesma lógica do robô. Se o orçamento de tempo acabar (muitas páginas),
+  // o restante fica "agendado" e vencido para o robô pegar no próximo ciclo
+  // — e o resumo abaixo diz exatamente isso ao usuário. Se a publicação
+  // imediata explodir por inteiro, os posts seguem na fila para o robô.
+  let publishNowSummary: { published: number; failed: number; pending: number } | null = null;
+  if (publishNow && immediateIds.length) {
+    try {
+      const r = await publishPostsNow(immediateIds, { budgetMs: 45_000 });
+      publishNowSummary = { published: r.published, failed: r.failed, pending: r.pending };
+    } catch {
+      publishNowSummary = { published: 0, failed: 0, pending: immediateIds.length };
+    }
+  }
+  return Response.json({ ok: true, created, batchId, ...(publishNowSummary ? { publishNow: publishNowSummary } : {}) });
 }

@@ -1,8 +1,10 @@
-import { and, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { MetaClient } from "./meta";
 import { planNextRepeat } from "./schedule";
 import { renderPostText } from "./text";
+
+type PostRow = typeof schema.posts.$inferSelect;
 
 // Robô publicador: chamado em /api/cron pelo agendador externo gratuito
 // (ex.: cron-job.org, a cada 5 min) ou pelo botão "Rodar robô agora".
@@ -19,27 +21,22 @@ export type RobotResult = {
   details: string[];
 };
 
-export async function runRobot(meta = new MetaClient(), now = new Date()): Promise<RobotResult> {
-  const db = getDb();
-  const result: RobotResult = { published: 0, failed: 0, comments: 0, secondComments: 0, repeats: 0, deleted: 0, details: [] };
-
-  const due = await db
-    .select()
-    .from(schema.posts)
-    .where(and(eq(schema.posts.status, "agendado"), lte(schema.posts.scheduledAt, now)))
-    .limit(20);
-
-  for (const post of due) {
-    const pageRows = await db.select().from(schema.pages).where(eq(schema.pages.id, post.pageId)).limit(1);
-    const page = pageRows[0];
-    if (!page?.pageToken) {
-      await db.update(schema.posts)
-        .set({ status: "falha", error: "Página sem token salvo. Reconecte a Página em Contas Conectadas." })
-        .where(eq(schema.posts.id, post.id));
-      result.failed++;
-      result.details.push(`Post ${post.id}: página sem token.`);
-      continue;
-    }
+// Publica UM post agora (post + 1º comentário + planejamento da repetição),
+// atualizando status/erro no banco e os contadores de `result`. É a mesma
+// lógica usada pelo robô (posts vencidos) e pelo "Publicar Agora" do painel
+// (publishPostsNow) — assim os dois caminhos nunca divergem.
+async function publishOnePost(db: ReturnType<typeof getDb>, post: PostRow, meta: MetaClient, now: Date, result: RobotResult): Promise<void> {
+  const pageRows = await db.select().from(schema.pages).where(eq(schema.pages.id, post.pageId)).limit(1);
+  const page = pageRows[0];
+  if (!page?.pageToken) {
+    await db.update(schema.posts)
+      .set({ status: "falha", error: "Página sem token salvo. Reconecte a Página em Contas Conectadas." })
+      .where(eq(schema.posts.id, post.id));
+    result.failed++;
+    result.details.push(`Post ${post.id}: página sem token.`);
+    return;
+  }
+  {
     try {
       const media = (post.mediaUrls || []) as string[];
       const videos = media.filter((u) => /\.(mp4|mov|webm)(\?|$)/i.test(u));
@@ -112,6 +109,71 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
       result.failed++;
       result.details.push(`Post ${post.id} falhou: ${e?.message}`);
     }
+  }
+}
+
+export type PublishNowResult = {
+  published: number;
+  failed: number;
+  // Não publicados nesta chamada (orçamento de tempo esgotado ou já fora da
+  // fila): continuam "agendado" e vencidos/agendados para o robô publicar.
+  pending: number;
+  comments: number;
+  details: string[];
+};
+
+// Publicação imediata dos posts recém-criados pelo botão "Publicar Agora":
+// publica na mesma requisição, na ordem do horário, reutilizando exatamente
+// a lógica do robô (publishOnePost). Para não estourar o tempo da função,
+// respeita um orçamento (budgetMs): esgotado o orçamento, para de começar
+// posts novos e o restante fica para o robô (cron de 5 min / "Rodar robô
+// agora") — o chamador avisa isso ao usuário. published + failed + pending
+// sempre somam ids.length.
+export async function publishPostsNow(
+  ids: number[],
+  opts: { meta?: MetaClient; now?: Date; budgetMs?: number; nowMs?: () => number } = {}
+): Promise<PublishNowResult> {
+  const out: PublishNowResult = { published: 0, failed: 0, pending: 0, comments: 0, details: [] };
+  if (!ids.length) return out;
+  const meta = opts.meta ?? new MetaClient();
+  const now = opts.now ?? new Date();
+  const nowMs = opts.nowMs ?? (() => Date.now());
+  const budgetMs = opts.budgetMs ?? 45_000;
+  const deadline = nowMs() + budgetMs;
+  const db = getDb();
+
+  const rows = await db
+    .select()
+    .from(schema.posts)
+    .where(and(inArray(schema.posts.id, ids), eq(schema.posts.status, "agendado")))
+    .orderBy(asc(schema.posts.scheduledAt));
+
+  const acc: RobotResult = { published: 0, failed: 0, comments: 0, secondComments: 0, repeats: 0, deleted: 0, details: out.details };
+  let started = 0;
+  for (const post of rows) {
+    if (started > 0 && nowMs() >= deadline) break;
+    started++;
+    await publishOnePost(db, post, meta, now, acc);
+  }
+  out.published = acc.published;
+  out.failed = acc.failed;
+  out.comments = acc.comments;
+  out.pending = ids.length - out.published - out.failed;
+  return out;
+}
+
+export async function runRobot(meta = new MetaClient(), now = new Date()): Promise<RobotResult> {
+  const db = getDb();
+  const result: RobotResult = { published: 0, failed: 0, comments: 0, secondComments: 0, repeats: 0, deleted: 0, details: [] };
+
+  const due = await db
+    .select()
+    .from(schema.posts)
+    .where(and(eq(schema.posts.status, "agendado"), lte(schema.posts.scheduledAt, now)))
+    .limit(20);
+
+  for (const post of due) {
+    await publishOnePost(db, post, meta, now, result);
   }
 
   // Segundos comentários vencidos

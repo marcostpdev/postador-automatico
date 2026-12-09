@@ -1,0 +1,136 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { MetaClient } from "@/lib/meta";
+
+// Banco falso no mesmo nível de simulação da suíte (ver cron.test.ts): as
+// consultas do Drizzle são encadeáveis e devolvem as linhas que o teste
+// preparou; updates/inserts só são registrados. Quem decide o resultado é a
+// Graph API falsa (fetch injetado no MetaClient) e o relógio falso do
+// orçamento de tempo.
+const h = vi.hoisted(() => {
+  const state = {
+    schema: null as any,
+    posts: [] as any[],
+    page: null as any,
+    updates: [] as any[],
+    inserted: [] as any[],
+  };
+  function rowsFor(table: any) {
+    if (table === state.schema?.posts) return state.posts;
+    if (table === state.schema?.pages) return state.page ? [state.page] : [];
+    return [];
+  }
+  function selectChain() {
+    let table: any = null;
+    const chain: any = {
+      from: (t: any) => { table = t; return chain; },
+      where: () => chain,
+      orderBy: () => chain,
+      limit: () => Promise.resolve(rowsFor(table)),
+      then: (res: any, rej: any) => Promise.resolve(rowsFor(table)).then(res, rej),
+    };
+    return chain;
+  }
+  const fakeDb = {
+    select: () => selectChain(),
+    update: () => {
+      const chain: any = {
+        set: (v: any) => { state.updates.push(v); return chain; },
+        where: () => Promise.resolve(),
+      };
+      return chain;
+    },
+    insert: () => ({ values: (v: any) => { state.inserted.push(v); return Promise.resolve(); } }),
+  };
+  return { state, fakeDb };
+});
+
+vi.mock("@/lib/db", async () => {
+  const schema = await import("@/lib/schema");
+  h.state.schema = schema;
+  return { getDb: () => h.fakeDb, schema };
+});
+
+import { publishPostsNow } from "@/lib/robot";
+
+function makePost(over: any = {}) {
+  return {
+    id: 1, pageId: 10, message: "Bom dia!", link: null, mediaUrls: [],
+    postType: "feed", scheduledAt: new Date(), status: "agendado",
+    fbPostId: null, error: null, firstComment: null, firstCommentImage: null,
+    firstCommentDone: false, secondComment: null, secondCommentAt: null,
+    secondCommentDone: false, repeatEveryDays: null, repeatUntil: null,
+    deleteAfterRepeat: false, batchId: "lote-teste", deleteAt: null,
+    deletedAt: null, parentId: null, publishedAt: null, createdAt: new Date(),
+    ...over,
+  };
+}
+
+const okFetch = (onCall?: () => void) => async (url: string, _opts: any = {}) => {
+  onCall?.();
+  const u = new URL(url);
+  if (u.pathname.endsWith("/feed")) return new Response(JSON.stringify({ id: "PG_999" }));
+  if (u.pathname.endsWith("/comments")) return new Response(JSON.stringify({ id: "CM_1" }));
+  return new Response(JSON.stringify({ error: { message: "rota inesperada", code: 404 } }), { status: 404 });
+};
+
+const failFetch = async () =>
+  new Response(JSON.stringify({ error: { message: "Erro qualquer da Meta", code: 100 } }), { status: 400 });
+
+describe("publishPostsNow (Publicar Agora)", () => {
+  beforeEach(() => {
+    h.state.posts = [];
+    h.state.updates = [];
+    h.state.inserted = [];
+    h.state.page = { id: 10, fbPageId: "PG", pageToken: "TOKEN", name: "Página Teste" };
+  });
+
+  it("sem ids: tudo zero, sem tocar na Meta", async () => {
+    let calls = 0;
+    const meta = new MetaClient(okFetch(() => calls++) as any, "https://graph.facebook.com/v21.0");
+    const r = await publishPostsNow([], { meta });
+    expect(r).toMatchObject({ published: 0, failed: 0, pending: 0 });
+    expect(calls).toBe(0);
+  });
+
+  it("publica todos os posts pedidos, com 1º comentário", async () => {
+    h.state.posts = [makePost({ id: 1, firstComment: "Link na bio!" }), makePost({ id: 2 })];
+    const meta = new MetaClient(okFetch() as any, "https://graph.facebook.com/v21.0");
+    const r = await publishPostsNow([1, 2], { meta });
+    expect(r.published).toBe(2);
+    expect(r.failed).toBe(0);
+    expect(r.pending).toBe(0);
+    expect(r.comments).toBe(1);
+    expect(r.published + r.failed + r.pending).toBe(2);
+    // Os dois posts foram marcados como publicados no banco.
+    expect(h.state.updates.filter((u) => u.status === "publicado")).toHaveLength(2);
+  });
+
+  it("página sem token: conta como falha e grava o erro", async () => {
+    h.state.page = { id: 10, fbPageId: "PG", pageToken: null, name: "Página Teste" };
+    h.state.posts = [makePost({ id: 1 })];
+    const meta = new MetaClient(okFetch() as any, "https://graph.facebook.com/v21.0");
+    const r = await publishPostsNow([1], { meta });
+    expect(r).toMatchObject({ published: 0, failed: 1, pending: 0 });
+    expect(h.state.updates.some((u) => u.status === "falha" && /sem token/i.test(u.error || ""))).toBe(true);
+  });
+
+  it("erro da Meta: conta como falha (post vai para a aba Falhas)", async () => {
+    h.state.posts = [makePost({ id: 1 })];
+    const meta = new MetaClient(failFetch as any, "https://graph.facebook.com/v21.0");
+    const r = await publishPostsNow([1], { meta });
+    expect(r).toMatchObject({ published: 0, failed: 1, pending: 0 });
+    expect(h.state.updates.some((u) => u.status === "falha")).toBe(true);
+  });
+
+  it("orçamento de tempo esgotado: o restante fica pendente para o robô", async () => {
+    h.state.posts = [makePost({ id: 1 }), makePost({ id: 2 }), makePost({ id: 3 })];
+    let clock = 0;
+    // Cada publicação "demora" 30 s no relógio falso; orçamento de 45 s.
+    const meta = new MetaClient(okFetch(() => { clock += 30_000; }) as any, "https://graph.facebook.com/v21.0");
+    const r = await publishPostsNow([1, 2, 3], { meta, budgetMs: 45_000, nowMs: () => clock });
+    expect(r.published).toBe(2);
+    expect(r.failed).toBe(0);
+    expect(r.pending).toBe(1);
+    expect(r.published + r.failed + r.pending).toBe(3);
+  });
+});

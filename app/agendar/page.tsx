@@ -97,6 +97,23 @@ function FormatSeg({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
+// Mensagem honesta do "Publicar Agora": o servidor publica de verdade na
+// mesma requisição e devolve o resumo real em r.publishNow (publicados /
+// falhas / pendentes). Sem o resumo (resposta antiga), nada de prometer o
+// que não aconteceu: os posts foram para a fila e o robô publica em seguida.
+function publishNowMessage(r: any): { tipo: string; texto: string } {
+  const p = r?.publishNow;
+  if (!p) {
+    return { tipo: "ok", texto: `${r.created.length} post(s) na fila para publicar agora — o robô publica em até 5 minutos. Veja em Fila de Posts.` };
+  }
+  const parts: string[] = [];
+  if (p.published) parts.push(`✅ ${p.published} post(s) publicado(s) agora no Facebook`);
+  if (p.failed) parts.push(`${p.failed} falharam — veja o erro em Fila de Posts (aba Falhas)`);
+  if (p.pending) parts.push(`${p.pending} ficaram na fila e o robô publica em até 5 minutos`);
+  if (!parts.length) parts.push("Nenhum post foi publicado agora");
+  return { tipo: p.failed && !p.published ? "erro" : "ok", texto: parts.join(" · ") + "." };
+}
+
 // ---------- POST ÚNICO ----------
 type RepubRow = { intervalMin: number; deleteMin: number | null };
 
@@ -137,6 +154,7 @@ function SinglePost({
   const [repInterval, setRepInterval] = useState(1440);
   const [msg, setMsg] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [busyMode, setBusyMode] = useState<"now" | "schedule" | null>(null);
   const msgRef = useRef<HTMLTextAreaElement>(null);
   const fcRef = useRef<HTMLTextAreaElement>(null);
   const scRef = useRef<HTMLTextAreaElement>(null);
@@ -222,11 +240,12 @@ function SinglePost({
   }
 
   async function submit(publishNow: boolean) {
-    setBusy(true); setMsg(null);
+    setBusy(true); setBusyMode(publishNow ? "now" : "schedule"); setMsg(null);
     const r = await api("/api/posts", { method: "POST", body: JSON.stringify(buildPayload(publishNow)) });
-    setBusy(false);
+    setBusy(false); setBusyMode(null);
     if (r.ok) {
-      setMsg({ tipo: "ok", texto: `${r.created.length} post(s) ${publishNow ? "publicado(s)" : "agendado(s)"}! Veja em Fila de Posts.` });
+      if (publishNow) setMsg(publishNowMessage(r));
+      else setMsg({ tipo: "ok", texto: `${r.created.length} post(s) agendado(s)! Veja em Fila de Posts.` });
       if (keep) {
         try { localStorage.setItem("agendar_keep", JSON.stringify({ keep: true, message, firstComment })); } catch { /* ignore */ }
       } else {
@@ -448,14 +467,14 @@ function SinglePost({
           <button type="button" className="btn sec" onClick={resetAll}>Limpar tudo</button>
           <span style={{ flex: 1 }} />
           <button type="button" className="btn green" disabled={busy || uploading || !sel.length} onClick={() => submit(true)}>
-            {busy ? "Enviando…" : "⚡ Publicar Agora"}
+            {busy ? (busyMode === "now" ? "Publicando…" : "Aguarde…") : "⚡ Publicar Agora"}
           </button>
           <button
             type="button" className="btn"
             disabled={busy || uploading || !sel.length || (!useGrid && !when)}
             onClick={() => submit(false)}
           >
-            {busy ? "Agendando…" : "Agendar"}
+            {busy && busyMode === "schedule" ? "Agendando…" : "Agendar"}
           </button>
         </div>
       </div>
@@ -669,6 +688,7 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
   const [links, setLinks] = useState<ShareLink[]>([newShareLink()]);
   const [msg, setMsg] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [busyMode, setBusyMode] = useState<"now" | "schedule" | null>(null);
 
   const valid = links.filter((l) => l.link.trim());
   const shareIntervalSeconds = intervalSel === "custom" ? customMin * 60 + customSec : Number(intervalSel);
@@ -678,7 +698,7 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
   }
 
   async function submit(publishNow: boolean) {
-    setBusy(true); setMsg(null);
+    setBusy(true); setBusyMode(publishNow ? "now" : "schedule"); setMsg(null);
     const nowIso = new Date().toISOString();
     const items = valid.map((l) => {
       let republish: any;
@@ -696,9 +716,12 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
         republish,
       };
     });
-    const r = await api("/api/posts", { method: "POST", body: JSON.stringify({ pageIds: sel, postType: "feed", shareIntervalSeconds, items }) });
-    setBusy(false);
-    if (r.ok) setMsg({ tipo: "ok", texto: `${r.created.length} post(s) ${publishNow ? "publicado(s)" : "agendado(s)"}! Veja em Fila de Posts.` });
+    const r = await api("/api/posts", { method: "POST", body: JSON.stringify({ pageIds: sel, postType: "feed", shareIntervalSeconds, publishNow: publishNow || undefined, items }) });
+    setBusy(false); setBusyMode(null);
+    if (r.ok) {
+      if (publishNow) setMsg(publishNowMessage(r));
+      else setMsg({ tipo: "ok", texto: `${r.created.length} post(s) agendado(s)! Veja em Fila de Posts.` });
+    }
     else setMsg({ tipo: "erro", texto: r.error || "Não foi possível salvar." });
   }
 
@@ -755,10 +778,10 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
       <div className="row">
         <button type="button" className="btn sec" onClick={() => setLinks((ls) => [...ls, newShareLink()])}>+ Adicionar Link</button>
         <button type="button" className="btn green" disabled={busy || !sel.length || !valid.length} onClick={() => submit(true)}>
-          {busy ? "Enviando…" : "⚡ Publicar Agora"}
+          {busy ? (busyMode === "now" ? "Publicando…" : "Aguarde…") : "⚡ Publicar Agora"}
         </button>
         <button type="button" className="btn" disabled={busy || !sel.length || !valid.length} onClick={() => submit(false)}>
-          {busy ? "Agendando…" : `Agendar Todos (${valid.length})`}
+          {busy && busyMode === "schedule" ? "Agendando…" : `Agendar Todos (${valid.length})`}
         </button>
       </div>
     </div>
