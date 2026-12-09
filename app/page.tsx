@@ -7,8 +7,8 @@ export default function Dashboard() {
   const [msg, setMsg] = useState("");
 
   async function load() {
-    const [posts, acc] = await Promise.all([api("/api/posts"), api("/api/accounts")]);
-    setData({ posts: posts.posts || [], accounts: acc.accounts || [], pages: acc.pages || [] });
+    const [posts, acc, rules] = await Promise.all([api("/api/posts"), api("/api/accounts"), api("/api/rules")]);
+    setData({ posts: posts.posts || [], accounts: acc.accounts || [], pages: acc.pages || [], rules: rules.rules || [] });
   }
   useEffect(() => { load(); }, []);
 
@@ -23,16 +23,73 @@ export default function Dashboard() {
   const ag = data.posts.filter((p: any) => p.status === "agendado");
   const pub = data.posts.filter((p: any) => p.status === "publicado");
   const fal = data.posts.filter((p: any) => p.status === "falha");
+  const activePages = data.pages.filter((p: any) => p.active !== false);
+  const denom = pub.length + fal.length;
+  const taxa = denom ? (pub.length / denom * 100).toFixed(1).replace(".", ",") + "%" : "—";
+  const dms = data.rules.reduce((s: number, r: any) => s + (r.dmsSentCount || 0), 0);
+  const resps = data.rules.reduce((s: number, r: any) => s + (r.publicRepliesCount || 0), 0);
+
+  // Gráfico 15 dias: -7..+7
+  const days: { label: string; pub: number; ag: number }[] = [];
+  const today = new Date(); today.setHours(0,0,0,0);
+  for (let off = -7; off <= 7; off++) {
+    const d = new Date(today); d.setDate(d.getDate() + off);
+    const next = new Date(d); next.setDate(next.getDate() + 1);
+    const inRange = (dt: any) => { if (!dt) return false; const t = new Date(dt); return t >= d && t < next; };
+    days.push({
+      label: d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+      pub: data.posts.filter((p: any) => p.status === "publicado" && inRange(p.publishedAt || p.scheduledAt)).length,
+      ag: data.posts.filter((p: any) => p.status === "agendado" && inRange(p.scheduledAt)).length,
+    });
+  }
+  const maxV = Math.max(1, ...days.map(d => Math.max(d.pub, d.ag)));
+  const W = 720, H = 180, bw = W / days.length;
+
+  const cards = [
+    { label: "POSTS NA FILA", value: ag.length, href: "/fila" },
+    { label: "TAXA DE SUCESSO", value: taxa, href: "/fila" },
+    { label: "PÁGINAS CONECTADAS", value: activePages.length, href: "/contas" },
+    { label: "FALHAS RECENTES", value: fal.length, href: "/fila" },
+    { label: "DMS AUTOMÁTICAS", value: dms, href: "/respostas" },
+    { label: "RESPOSTAS AUTOMÁTICAS", value: resps, href: "/respostas" },
+  ];
+
   return (
     <div>
       <h1>Dashboard</h1>
       <p className="sub">Visão geral das suas Páginas e da fila de publicações.</p>
       {msg && <div className="alert aviso">{msg}</div>}
       <div className="grid">
-        <div className="card"><div className="stat">{data.pages.length}</div><div className="statlabel">Páginas conectadas</div></div>
-        <div className="card"><div className="stat">{ag.length}</div><div className="statlabel">Posts agendados</div></div>
-        <div className="card"><div className="stat">{pub.length}</div><div className="statlabel">Posts publicados</div></div>
-        <div className="card"><div className="stat">{fal.length}</div><div className="statlabel">Posts com falha</div></div>
+        {cards.map(c => (
+          <a key={c.label} href={c.href} className="card" style={{ textDecoration: "none", color: "inherit", marginBottom: 0 }}>
+            <div className="stat">{c.value}</div><div className="statlabel">{c.label}</div>
+          </a>
+        ))}
+      </div>
+      <div className="card" style={{ marginTop: 16 }}>
+        <h2>Atividade recente — 7 dias antes e depois</h2>
+        <div className="chart">
+          <div className="row" style={{ marginBottom: 8 }}>
+            <span><span style={{ display:"inline-block", width:12, height:12, background:"var(--ok)", borderRadius:3, marginRight:6 }} />Publicados</span>
+            <span><span style={{ display:"inline-block", width:12, height:12, background:"var(--primary)", borderRadius:3, marginRight:6 }} />Agendados</span>
+          </div>
+          <svg viewBox={`0 0 ${W} ${H + 28}`} style={{ width: "100%", height: "auto" }} role="img" aria-label="Gráfico de atividade">
+            {days.map((d, i) => {
+              const pubH = (d.pub / maxV) * H, agH = (d.ag / maxV) * H;
+              const x = i * bw;
+              return (
+                <g key={i}>
+                  <rect x={x + bw*0.12} y={H - pubH} width={bw*0.34} height={pubH} fill="var(--ok)" rx={3} />
+                  <rect x={x + bw*0.54} y={H - agH} width={bw*0.34} height={agH} fill="var(--primary)" rx={3} />
+                  {(d.pub>0) && <text x={x + bw*0.29} y={H - pubH - 4} textAnchor="middle" fontSize="10" fill="var(--text)">{d.pub}</text>}
+                  {(d.ag>0) && <text x={x + bw*0.71} y={H - agH - 4} textAnchor="middle" fontSize="10" fill="var(--text)">{d.ag}</text>}
+                  <text x={x + bw/2} y={H + 16} textAnchor="middle" fontSize="9" fill="var(--muted)">{d.label}</text>
+                </g>
+              );
+            })}
+            <line x1={0} y1={H} x2={W} y2={H} stroke="var(--border)" />
+          </svg>
+        </div>
       </div>
       <div className="card">
         <h2>Robô publicador</h2>
@@ -44,7 +101,7 @@ export default function Dashboard() {
         <h2>Próximos posts</h2>
         {ag.length === 0 ? <div className="empty">Nenhum post agendado. Clique em “Agendar Post” para criar o primeiro.</div> : (
           <table><thead><tr><th>Quando</th><th>Página</th><th>Texto</th></tr></thead>
-            <tbody>{ag.slice(0, 8).map((p: any) => (
+            <tbody>{[...ag].sort((a:any,b:any)=>new Date(a.scheduledAt).getTime()-new Date(b.scheduledAt).getTime()).slice(0, 8).map((p: any) => (
               <tr key={p.id}><td>{fmtDate(p.scheduledAt)}</td><td>{p.pageName}</td><td>{(p.message || "").slice(0, 80) || "(mídia/link)"}</td></tr>
             ))}</tbody></table>
         )}

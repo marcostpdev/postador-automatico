@@ -2,7 +2,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
-import { nextGridSlot, nextSlot } from "@/lib/schedule";
+import { nextGridSlot, nextGridSlotZoned, nextSlot } from "@/lib/schedule";
 
 export async function GET() {
   const denied = await requireAuth();
@@ -147,7 +147,7 @@ export async function POST(req: Request) {
     if (grid && hasValidSlots(grid.slots)) {
       const times: Date[] = [];
       let cursor = new Date();
-      for (let i = 0; i < count; i++) { cursor = nextGridSlot(grid.slots, cursor); times.push(new Date(cursor)); }
+      for (let i = 0; i < count; i++) { cursor = grid.timezone ? nextGridSlotZoned(grid.slots, cursor, grid.timezone) : nextGridSlot(grid.slots, cursor); times.push(new Date(cursor)); }
       return times;
     }
     return globalGridTimes(count);

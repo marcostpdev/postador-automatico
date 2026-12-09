@@ -1,29 +1,82 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, fmtDate } from "@/components/api";
+
+type Lote = { key: string; posts: any[]; first: any };
+
+function isImage(u: string) { return /\.(jpe?g|png|gif|webp)(\?|$)/i.test(u || ""); }
+function statusLabel(s: string) {
+  return s === "agendado" ? "Agendado" : s === "publicado" ? "Publicado" : s === "falha" ? "Falha" : s;
+}
+function predominant(posts: any[]): string {
+  if (posts.some(p => p.status === "falha")) return "falha";
+  if (posts.some(p => p.status === "agendado")) return "agendado";
+  return "publicado";
+}
+function formatLabel(t: string) { return t === "reels" ? "Reels" : t === "story" ? "Stories" : "Feed"; }
 
 export default function Fila() {
   const [posts, setPosts] = useState<any[]>([]);
-  const [filter, setFilter] = useState("todos");
-  const [sel, setSel] = useState<number[]>([]);
+  const [tab, setTab] = useState("agendado");
+  const [pageFilter, setPageFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [view, setView] = useState<"grade" | "lista">("grade");
+  const [selLotes, setSelLotes] = useState<string[]>([]);
+  const [pageNum, setPageNum] = useState(1);
+  const [modal, setModal] = useState<Lote | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editMsg, setEditMsg] = useState("");
+  const [editFc, setEditFc] = useState("");
+  const [editWhen, setEditWhen] = useState("");
   const [msg, setMsg] = useState("");
 
   async function load() { const d = await api("/api/posts"); setPosts(d.posts || []); }
   useEffect(() => { load(); }, []);
+  useEffect(() => { setPageNum(1); setSelLotes([]); }, [tab, pageFilter, typeFilter]);
 
-  const shown = posts.filter((p) => filter === "todos" || p.status === filter);
-  function toggle(id: number) { setSel((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]); }
+  const counts = useMemo(() => ({
+    agendado: posts.filter(p => p.status === "agendado").length,
+    publicado: posts.filter(p => p.status === "publicado").length,
+    falha: posts.filter(p => p.status === "falha").length,
+  }), [posts]);
 
-  async function bulkDelete() {
-    if (!confirm(`Apagar ${sel.length} post(s)?`)) return;
-    await api("/api/posts/bulk-delete", { method: "POST", body: JSON.stringify({ ids: sel }) });
-    setSel([]); load();
+  const pageNames = useMemo(() => Array.from(new Set(posts.map(p => p.pageName))).sort(), [posts]);
+
+  const lotes: Lote[] = useMemo(() => {
+    const filtered = posts.filter(p => p.status === tab && (!pageFilter || p.pageName === pageFilter) && (!typeFilter || p.postType === typeFilter));
+    const map = new Map<string, any[]>();
+    for (const p of filtered) {
+      const key = p.batchId || `solo-${p.id}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(p);
+    }
+    return Array.from(map.entries()).map(([key, ps]) => {
+      const sorted = [...ps].sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+      return { key, posts: sorted, first: sorted[0] };
+    }).sort((a, b) => new Date(b.first.scheduledAt).getTime() - new Date(a.first.scheduledAt).getTime());
+  }, [posts, tab, pageFilter, typeFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(lotes.length / 12));
+  const pageLotes = lotes.slice((pageNum - 1) * 12, pageNum * 12);
+  const selectedPosts = lotes.filter(l => selLotes.includes(l.key)).flatMap(l => l.posts);
+  const selectedIds = selectedPosts.map(p => p.id);
+
+  function toggleLote(key: string) { setSelLotes(s => s.includes(key) ? s.filter(x => x !== key) : [...s, key]); }
+  function selectAllVisible(checked: boolean) { setSelLotes(checked ? pageLotes.map(l => l.key) : []); }
+
+  async function bulkDeleteIds(ids: number[]) {
+    if (!ids.length) return;
+    if (!confirm(`Apagar ${ids.length} post(s)?`)) return;
+    await api("/api/posts/bulk-delete", { method: "POST", body: JSON.stringify({ ids }) });
+    setSelLotes([]); setModal(null); load();
   }
-  async function reschedule(p: any) {
-    const nova = prompt("Nova data e hora (AAAA-MM-DDTHH:MM):", new Date(p.scheduledAt).toISOString().slice(0, 16));
+  async function bulkReschedule() {
+    const targets = selectedPosts.filter(p => p.status === "agendado" || p.status === "falha");
+    if (!targets.length) { alert("Selecione lotes com posts agendados ou com falha."); return; }
+    const nova = prompt("Nova data e hora (AAAA-MM-DDTHH:MM):", new Date(targets[0].scheduledAt).toISOString().slice(0, 16));
     if (!nova) return;
-    await api(`/api/posts/${p.id}`, { method: "PATCH", body: JSON.stringify({ scheduledAt: nova }) });
-    load();
+    await api("/api/posts/bulk-edit", { method: "POST", body: JSON.stringify({ ids: targets.map(p => p.id), scheduledAt: nova }) });
+    setSelLotes([]); load();
   }
   async function runRobot() {
     setMsg("Rodando o robô…");
@@ -32,33 +85,166 @@ export default function Fila() {
     load();
   }
 
+  function openModal(lote: Lote, edit = false) {
+    setModal(lote);
+    setEditing(edit);
+    setEditMsg(lote.first.message || "");
+    setEditFc(lote.first.firstComment || "");
+    setEditWhen(new Date(lote.first.scheduledAt).toISOString().slice(0, 16));
+  }
+  async function saveLoteEdit() {
+    if (!modal) return;
+    const body: any = { ids: modal.posts.map(p => p.id), message: editMsg, firstComment: editFc };
+    if (editWhen) body.scheduledAt = editWhen;
+    await api("/api/posts/bulk-edit", { method: "POST", body: JSON.stringify(body) });
+    setModal(null); load();
+  }
+
+  // Refresh modal data after individual edits
+  const modalFresh: Lote | null = modal ? (lotes.find(l => l.key === modal.key) || (posts.filter(p => (p.batchId || `solo-${p.id}`) === modal.key).length ? { key: modal.key, posts: posts.filter(p => (p.batchId || `solo-${p.id}`) === modal.key), first: posts.filter(p => (p.batchId || `solo-${p.id}`) === modal.key)[0] } : null)) : null;
+
   return (
     <div>
       <h1>Fila de Posts</h1>
       <p className="sub">Agendados, publicados e falhas. O robô publica os vencidos a cada 5 minutos.</p>
       {msg && <div className="alert aviso">{msg}</div>}
-      <div className="row" style={{ marginBottom: 14 }}>
-        {["todos", "agendado", "publicado", "falha"].map((f) => (
-          <button key={f} className={`btn small ${filter === f ? "" : "sec"}`} onClick={() => setFilter(f)}>{f}</button>
+      <div className="tabs">
+        {[["agendado", `Agendados (${counts.agendado})`], ["publicado", `Publicados (${counts.publicado})`], ["falha", `Falhas (${counts.falha})`]].map(([v, l]) => (
+          <button key={v} className={`tab${tab === v ? " active" : ""}`} onClick={() => setTab(v)}>{l}</button>
         ))}
-        <button className="btn small sec" onClick={runRobot}>Rodar robô agora</button>
-        {sel.length > 0 && <button className="btn small danger" onClick={bulkDelete}>Apagar {sel.length} selecionado(s)</button>}
       </div>
-      {shown.length === 0 ? <div className="empty">Nada por aqui neste filtro.</div> : (
+      <div className="row" style={{ marginBottom: 14 }}>
+        <select value={pageFilter} onChange={e => setPageFilter(e.target.value)} style={{ width: "auto", margin: 0 }}>
+          <option value="">Todas as Páginas</option>
+          {pageNames.map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ width: "auto", margin: 0 }}>
+          <option value="">Todos</option><option value="feed">Feed</option><option value="reels">Reels</option><option value="story">Stories</option>
+        </select>
+        <label className="check"><input type="checkbox" checked={pageLotes.length > 0 && pageLotes.every(l => selLotes.includes(l.key))} onChange={e => selectAllVisible(e.target.checked)} /> Selecionar todos</label>
+        <button className="btn small sec" onClick={load}>Atualizar</button>
+        <button className="btn small sec" onClick={runRobot}>Rodar robô agora</button>
+        <div className="segbtns" style={{ margin: 0 }}>
+          <button className={`segbtn${view === "grade" ? " active" : ""}`} onClick={() => setView("grade")}>Grade</button>
+          <button className={`segbtn${view === "lista" ? " active" : ""}`} onClick={() => setView("lista")}>Lista</button>
+        </div>
+        {selLotes.length > 0 && <>
+          <button className="btn small sec" onClick={bulkReschedule}>Reagendar ({selectedIds.length})</button>
+          <button className="btn small danger" onClick={() => bulkDeleteIds(selectedIds)}>Apagar ({selectedIds.length})</button>
+        </>}
+      </div>
+
+      {pageLotes.length === 0 ? <div className="empty">Nada por aqui neste filtro.</div> : view === "grade" ? (
+        <div className="grid">
+          {pageLotes.map(l => {
+            const st = predominant(l.posts);
+            const media = l.first.mediaUrls?.[0];
+            return (
+              <div key={l.key} className="lotecard">
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <input type="checkbox" checked={selLotes.includes(l.key)} onChange={() => toggleLote(l.key)} aria-label="Selecionar lote" />
+                  <span className="fbicon">f</span>
+                  <span className="badge">{l.posts.length} páginas</span>
+                  <span className="badge">{formatLabel(l.first.postType)}</span>
+                  <span className={`badge ${st}`}>{statusLabel(st)}</span>
+                </div>
+                {media && isImage(media) && <img src={media} alt="" className="preview-media" style={{ marginTop: 10 }} />}
+                <p style={{ margin: "10px 0 6px" }}>{(l.first.message || "(mídia/link)").slice(0, 120)}{l.first.firstComment ? " 💬" : ""}</p>
+                <p style={{ color: "var(--muted)", fontSize: 13, margin: "4px 0" }}>📅 {fmtDate(l.first.scheduledAt)}</p>
+                <p style={{ color: "var(--muted)", fontSize: 13, margin: "4px 0" }}>Criado em {fmtDate(l.first.createdAt)}</p>
+                <div className="row" style={{ marginTop: 8 }}>
+                  <button className="btn small" onClick={() => openModal(l)}>Ver</button>
+                  <button className="btn small sec" onClick={() => openModal(l, true)}>Editar lote</button>
+                  <button className="btn small danger" onClick={() => bulkDeleteIds(l.posts.map(p => p.id))}>Excluir lote</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
         <div className="card"><table>
-          <thead><tr><th></th><th>Quando</th><th>Página</th><th>Texto</th><th>Status</th><th></th></tr></thead>
-          <tbody>{shown.map((p: any) => (
-            <tr key={p.id}>
-              <td><input type="checkbox" checked={sel.includes(p.id)} onChange={() => toggle(p.id)} /></td>
-              <td>{fmtDate(p.scheduledAt)}</td><td>{p.pageName}</td>
-              <td>{(p.message || "").slice(0, 70) || "(mídia/link)"}{p.error && <div style={{ color: "var(--erro)" }}>{p.error}</div>}</td>
-              <td><span className={`badge ${p.status}`}>{p.status}</span></td>
-              <td className="row">
-                {p.status !== "publicado" && <button className="btn small sec" onClick={() => reschedule(p)}>Reagendar</button>}
-                <button className="btn small danger" onClick={async () => { if (confirm("Apagar este post?")) { await api(`/api/posts/${p.id}`, { method: "DELETE" }); load(); } }}>Apagar</button>
-              </td>
-            </tr>
-          ))}</tbody></table></div>
+          <thead><tr><th></th><th>Páginas</th><th>Status</th><th>Legenda</th><th>Data/hora</th><th></th></tr></thead>
+          <tbody>{pageLotes.map(l => {
+            const st = predominant(l.posts);
+            return (
+              <tr key={l.key}>
+                <td><input type="checkbox" checked={selLotes.includes(l.key)} onChange={() => toggleLote(l.key)} /></td>
+                <td>{l.posts.length} páginas</td>
+                <td><span className={`badge ${st}`}>{statusLabel(st)}</span></td>
+                <td>{(l.first.message || "(mídia/link)").slice(0, 70)}{l.first.firstComment ? " 💬" : ""}</td>
+                <td>{fmtDate(l.first.scheduledAt)}</td>
+                <td className="row">
+                  <button className="btn small sec" onClick={() => openModal(l)}>Ver</button>
+                  <button className="btn small danger" onClick={() => bulkDeleteIds(l.posts.map(p => p.id))}>🗑</button>
+                </td>
+              </tr>
+            );
+          })}</tbody></table></div>
+      )}
+
+      {lotes.length > 12 && (
+        <div className="row" style={{ marginTop: 14, justifyContent: "center" }}>
+          <button className="btn small sec" disabled={pageNum <= 1} onClick={() => setPageNum(p => p - 1)}>Anterior</button>
+          <span>Página {pageNum} de {totalPages}</span>
+          <button className="btn small sec" disabled={pageNum >= totalPages} onClick={() => setPageNum(p => p + 1)}>Próxima</button>
+        </div>
+      )}
+      {modalFresh && (
+        <div className="modal-backdrop" onClick={() => setModal(null)}>
+          <div className="modal" style={{ maxWidth: 720 }} onClick={e => e.stopPropagation()}>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <h2 style={{ margin: 0 }}>{modalFresh.posts.length} páginas · {formatLabel(modalFresh.first.postType).toUpperCase()}</h2>
+              <button className="btn sec small" onClick={() => setModal(null)}>Fechar</button>
+            </div>
+            {!editing ? <>
+              <h3 style={{ marginTop: 16 }}>CONTEÚDO DA PUBLICAÇÃO</h3>
+              {modalFresh.first.mediaUrls?.[0] && isImage(modalFresh.first.mediaUrls[0]) && <img src={modalFresh.first.mediaUrls[0]} alt="" className="preview-media" />}
+              {modalFresh.first.mediaUrls?.[0] && !isImage(modalFresh.first.mediaUrls[0]) && <p className="mono">{modalFresh.first.mediaUrls[0]}</p>}
+              <p style={{ whiteSpace: "pre-wrap" }}>{modalFresh.first.message || "(sem legenda)"}</p>
+              <h3>Detalhes</h3>
+              <p style={{ fontSize: 14 }}>
+                {(() => {
+                  const times = modalFresh.posts.map(p => new Date(p.scheduledAt).getTime());
+                  const diff = Math.max(...times) - Math.min(...times);
+                  return diff > 0 ? <>Intervalo entre páginas: {Math.round(diff / 1000)} segundo(s) entre a primeira e a última<br/></> : null;
+                })()}
+                Exclusão do post: {modalFresh.first.deleteAt ? `programada para ${fmtDate(modalFresh.first.deleteAt)}` : "não programada"}<br/>
+                Criado em: {fmtDate(modalFresh.first.createdAt)}<br/>
+                Comentário: {modalFresh.first.firstComment ? "Ativado" : "Não"}
+              </p>
+              {modalFresh.first.firstComment && <>
+                <h3>AUTOMAÇÃO DE COMENTÁRIO</h3>
+                <p style={{ whiteSpace: "pre-wrap", fontSize: 14 }}>1º comentário: {modalFresh.first.firstComment}</p>
+                {modalFresh.first.secondComment && <p style={{ whiteSpace: "pre-wrap", fontSize: 14 }}>2º comentário: {modalFresh.first.secondComment}{modalFresh.first.secondCommentAt ? ` — ${fmtDate(modalFresh.first.secondCommentAt)}` : ""}</p>}
+              </>}
+              <button className="btn sec small" onClick={() => { setEditing(true); setEditMsg(modalFresh.first.message || ""); setEditFc(modalFresh.first.firstComment || ""); setEditWhen(new Date(modalFresh.first.scheduledAt).toISOString().slice(0,16)); }}>Editar legenda / comentário / horário de todas as páginas</button>
+            </> : <>
+              <label>Legenda</label>
+              <textarea rows={4} value={editMsg} onChange={e => setEditMsg(e.target.value)} />
+              <label>1º comentário</label>
+              <textarea rows={2} value={editFc} onChange={e => setEditFc(e.target.value)} />
+              <label>Novo horário</label>
+              <input type="datetime-local" value={editWhen} onChange={e => setEditWhen(e.target.value)} />
+              <div className="row"><button className="btn" onClick={saveLoteEdit}>Salvar lote</button><button className="btn sec" onClick={() => setEditing(false)}>Voltar</button></div>
+            </>}
+            <h3 style={{ marginTop: 18 }}>PÁGINAS ({modalFresh.posts.length})</h3>
+            <table><thead><tr><th>Nome</th><th>Realizado em</th><th>Status / mensagem</th><th>Ações</th></tr></thead>
+              <tbody>{modalFresh.posts.map((p: any) => (
+                <tr key={p.id}>
+                  <td>{p.pageName}</td><td>{fmtDate(p.publishedAt)}</td>
+                  <td><span className={`badge ${p.status}`}>{statusLabel(p.status)}</span>{p.error && <div style={{ color: "var(--erro)", fontSize: 12 }}>{p.error}</div>}</td>
+                  <td className="row">
+                    <button className="btn small sec" onClick={async () => { const nova = prompt("Novo horário (AAAA-MM-DDTHH:MM):", new Date(p.scheduledAt).toISOString().slice(0,16)); if (!nova) return; await api(`/api/posts/${p.id}`, { method: "PATCH", body: JSON.stringify({ scheduledAt: nova }) }); load(); }}>Editar esta página</button>
+                    <button className="btn small danger" onClick={async () => { if (confirm("Remover este post?")) { await api(`/api/posts/${p.id}`, { method: "DELETE" }); load(); } }}>Remover</button>
+                  </td>
+                </tr>
+              ))}</tbody></table>
+            <div className="row" style={{ marginTop: 16, justifyContent: "space-between" }}>
+              <button className="btn danger" onClick={() => bulkDeleteIds(modalFresh.posts.map(p => p.id))}>Apagar lote inteiro</button>
+              <button className="btn sec" onClick={() => setModal(null)}>Fechar</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

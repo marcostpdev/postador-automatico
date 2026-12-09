@@ -36,7 +36,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--border);vertical-align:top}
 th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
-.badge.agendado{background:#3730a3}.badge.publicado{background:#065f46}.badge.falha{background:#7f1d1d}
+.badge.agendado{background:#92400e}.badge.publicado{background:#065f46}.badge.falha{background:#7f1d1d}.badge.publicando{background:#1d4ed8}
 .alert{border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:14px}
 .alert.erro{background:#451a1a;border:1px solid #7f1d1d;color:#fecaca}
 .alert.ok{background:#0b3527;border:1px solid #065f46;color:#a7f3d0}
@@ -100,3 +100,13 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04
 .emojipop{position:absolute;z-index:50;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:252px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .emojipop button{background:transparent;border:0;font-size:19px;cursor:pointer;border-radius:8px;padding:4px}
 .emojipop button:hover{background:var(--card2)}
+
+/* ===== Fase 2: Dashboard/Fila/Calendário/Contas/Páginas (acréscimos) ===== */
+.chart{background:#120e2b;border:1px solid var(--border);border-radius:12px;padding:14px}
+.lotecard{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px}
+.fbicon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#1877f2;color:#fff;font-weight:800;font-size:18px}
+.grade-dia{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:8px 0;background:#120e2b}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--border);border-radius:999px;padding:3px 6px 3px 10px;font-size:13px}
+.chip button{background:#7f1d1d;color:#fff;border:0;border-radius:50%;width:18px;height:18px;line-height:1;cursor:pointer;font-size:12px;padding:0}
+.todaydot{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--primary);color:#fff;font-weight:700;font-size:13px}
+.avatarini{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--primary);color:#fff;font-weight:800;flex:none}

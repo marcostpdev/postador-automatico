@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { api } from "@/components/api";
 import PagePicker from "@/components/PagePicker";
 import MediaUploader from "@/components/MediaUploader";
@@ -98,11 +99,12 @@ function FormatSeg({ value, onChange }: { value: string; onChange: (v: string) =
 type RepubRow = { intervalMin: number; deleteMin: number | null };
 
 function SinglePost({
-  pages, groups, accounts, applyTpl, onStateChange,
+  pages, groups, accounts, applyTpl, onStateChange, initialDate,
 }: {
   pages: any[]; groups: any[]; accounts: any[];
   applyTpl: { message: string; firstComment: string; nonce: number } | null;
   onStateChange: (message: string, firstComment: string) => void;
+  initialDate?: string | null;
 }) {
   const [sel, setSel] = useState<number[]>([]);
   const [postType, setPostType] = useState("feed");
@@ -118,7 +120,7 @@ function SinglePost({
   const [showSecond, setShowSecond] = useState(false);
   const [secondComment, setSecondComment] = useState("");
   const [secondDelay, setSecondDelay] = useState(60);
-  const [when, setWhen] = useState(plusHour());
+  const [when, setWhen] = useState(initialDate ? `${initialDate}T09:00` : plusHour());
   const [useGrid, setUseGrid] = useState(false);
   const [gridCount, setGridCount] = useState(1);
   const [delOn, setDelOn] = useState(false);
@@ -739,6 +741,11 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
 
 // ---------- PÁGINA ----------
 export default function Agendar() {
+  return <Suspense fallback={<p>Carregando…</p>}><AgendarInner /></Suspense>;
+}
+function AgendarInner() {
+  const searchParams = useSearchParams();
+  const initialDate = searchParams.get("date");
   const [pages, setPages] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -796,7 +803,7 @@ export default function Agendar() {
         <button type="button" className={`tab${tab === "compartilhar" ? " active" : ""}`} onClick={() => setTab("compartilhar")}>Compartilhar</button>
       </div>
 
-      {tab === "unico" && <SinglePost pages={pages} groups={groups} accounts={accounts} applyTpl={applyTpl} onStateChange={onSingleState} />}
+      {tab === "unico" && <SinglePost pages={pages} groups={groups} accounts={accounts} applyTpl={applyTpl} onStateChange={onSingleState} initialDate={initialDate} />}
       {tab === "lote" && <BatchTab pages={pages} groups={groups} accounts={accounts} />}
       {tab === "csv" && <CsvTab pages={pages} groups={groups} accounts={accounts} />}
       {tab === "compartilhar" && <ShareTab pages={pages} groups={groups} accounts={accounts} />}

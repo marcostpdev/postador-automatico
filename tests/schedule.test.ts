@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nextRepeat, planNextRepeat, isDue, nextSlot, nextGridSlot } from "@/lib/schedule";
+import { nextRepeat, planNextRepeat, isDue, nextSlot, nextGridSlot, nextGridSlotZoned } from "@/lib/schedule";
 
 describe("agendamento e repetição", () => {
   it("calcula a próxima repetição somando os dias", () => {
@@ -47,5 +47,28 @@ describe("grade por página (nextGridSlot)", () => {
     const from = new Date("2026-12-10T10:00:00");
     expect(nextGridSlot({}, from).getTime()).toBe(from.getTime());
     expect(nextGridSlot({ "4": [] }, from).getTime()).toBe(from.getTime());
+  });
+});
+
+describe("grade com fuso (nextGridSlotZoned)", () => {
+  it("America/Sao_Paulo: segunda 09:00 local = 12:00Z", () => {
+    const from = new Date("2026-12-07T11:00:00Z"); // segunda, 08:00 em SP
+    const slot = nextGridSlotZoned({ "1": ["09:00"] }, from, "America/Sao_Paulo");
+    expect(slot.toISOString()).toBe("2026-12-07T12:00:00.000Z");
+  });
+  it("Europe/Lisbon: segunda 09:00 local = 09:00Z no inverno", () => {
+    const from = new Date("2026-12-07T08:00:00Z"); // segunda, 08:00 em Lisboa
+    const slot = nextGridSlotZoned({ "1": ["09:00"] }, from, "Europe/Lisbon");
+    expect(slot.toISOString()).toBe("2026-12-07T09:00:00.000Z");
+  });
+  it("Europe/Lisbon: depois do horário, vai para a semana seguinte", () => {
+    const from = new Date("2026-12-07T10:00:00Z");
+    const slot = nextGridSlotZoned({ "1": ["09:00"] }, from, "Europe/Lisbon");
+    expect(slot.toISOString()).toBe("2026-12-14T09:00:00.000Z");
+  });
+  it("fuso inválido cai para nextGridSlot", () => {
+    const from = new Date("2026-12-10T10:00:00");
+    const slot = nextGridSlotZoned({ "4": ["19:00"] }, from, "Fuso/Invalido");
+    expect(slot.getHours()).toBe(19);
   });
 });
