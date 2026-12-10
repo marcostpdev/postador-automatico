@@ -1,6 +1,31 @@
 "use client";
 import { useEffect, useState } from "react";
+import {
+  Calendar, CircleCheck, Share2, TriangleAlert, Bot, MessageCircle,
+  ArrowUpRight,
+} from "lucide-react";
 import { api, fmtDate } from "@/components/api";
+import { computeDashboardStats } from "@/lib/dashboard";
+
+function StatCard({ href, tone, icon: Icon, label, value, children }: {
+  href: string;
+  tone: string;
+  icon: React.ElementType;
+  label: string;
+  value: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <a href={href} className={`statcard ${tone}`}>
+      <div className="statcard-top">
+        <span className="statcard-label">{label}</span>
+        <span className="statcard-icon"><Icon size={20} strokeWidth={2.2} /></span>
+      </div>
+      <div className="statcard-value">{value}</div>
+      <div className="statcard-support">{children}</div>
+    </a>
+  );
+}
 
 export default function Dashboard() {
   const [data, setData] = useState<any>(null);
@@ -21,13 +46,7 @@ export default function Dashboard() {
 
   if (!data) return <p>Carregando…</p>;
   const ag = data.posts.filter((p: any) => p.status === "agendado");
-  const pub = data.posts.filter((p: any) => p.status === "publicado");
-  const fal = data.posts.filter((p: any) => p.status === "falha");
-  const activePages = data.pages.filter((p: any) => p.active !== false);
-  const denom = pub.length + fal.length;
-  const taxa = denom ? (pub.length / denom * 100).toFixed(1).replace(".", ",") + "%" : "—";
-  const dms = data.rules.reduce((s: number, r: any) => s + (r.dmsSentCount || 0), 0);
-  const resps = data.rules.reduce((s: number, r: any) => s + (r.publicRepliesCount || 0), 0);
+  const stats = computeDashboardStats({ posts: data.posts, pages: data.pages, rules: data.rules });
 
   // Gráfico 15 dias: -7..+7
   const days: { label: string; pub: number; ag: number }[] = [];
@@ -45,26 +64,37 @@ export default function Dashboard() {
   const maxV = Math.max(1, ...days.map(d => Math.max(d.pub, d.ag)));
   const W = 720, H = 180, bw = W / days.length;
 
-  const cards = [
-    { label: "POSTS NA FILA", value: ag.length, href: "/fila" },
-    { label: "TAXA DE SUCESSO", value: taxa, href: "/fila" },
-    { label: "PÁGINAS CONECTADAS", value: activePages.length, href: "/contas" },
-    { label: "FALHAS RECENTES", value: fal.length, href: "/fila" },
-    { label: "DMS AUTOMÁTICAS", value: dms, href: "/respostas" },
-    { label: "RESPOSTAS AUTOMÁTICAS", value: resps, href: "/respostas" },
-  ];
-
   return (
     <div>
       <h1>Dashboard</h1>
-      <p className="sub">Visão geral das suas Páginas e da fila de publicações.</p>
+      <p className="sub">Visão geral da sua operação</p>
       {msg && <div className="alert aviso">{msg}</div>}
-      <div className="grid">
-        {cards.map(c => (
-          <a key={c.label} href={c.href} className="card" style={{ textDecoration: "none", color: "inherit", marginBottom: 0 }}>
-            <div className="stat">{c.value}</div><div className="statlabel">{c.label}</div>
-          </a>
-        ))}
+      <div className="dash-grid4">
+        <StatCard href="/fila" tone="lilas" icon={Calendar} label="POSTS NA FILA" value={stats.postsNaFila}>
+          Aguardando publicação
+        </StatCard>
+        <StatCard href="/fila" tone="menta" icon={CircleCheck} label="TAXA DE SUCESSO" value={stats.taxaTexto}>
+          Dos posts processados
+          {stats.taxaSelo && (
+            <span className={`taxa-selo ${stats.taxaSelo.tone}`}>
+              <ArrowUpRight size={12} strokeWidth={2.6} /> {stats.taxaSelo.label}
+            </span>
+          )}
+        </StatCard>
+        <StatCard href="/contas" tone="azul" icon={Share2} label="PÁGINAS CONECTADAS" value={stats.paginasConectadas}>
+          Facebook
+        </StatCard>
+        <StatCard href="/fila" tone="neutro" icon={TriangleAlert} label="FALHAS RECENTES" value={stats.falhas}>
+          {stats.falhasApoio}
+        </StatCard>
+      </div>
+      <div className="dash-grid2">
+        <StatCard href="/respostas" tone="dms" icon={Bot} label="DMS AUTOMÁTICAS" value={stats.dmsAutomaticas}>
+          Mensagens enviadas automaticamente
+        </StatCard>
+        <StatCard href="/respostas" tone="rosa" icon={MessageCircle} label="RESPOSTAS AUTOMÁTICAS" value={stats.respostasAutomaticas}>
+          Comentários respondidos automaticamente
+        </StatCard>
       </div>
       <div className="card" style={{ marginTop: 16 }}>
         <h2>Atividade recente — 7 dias antes e depois</h2>

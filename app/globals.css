@@ -121,6 +121,28 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04
 .options-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .options-head button{background:transparent;border:0;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;padding:0}
 
+/* ===== Dashboard: cartões pastel iguais aos do SocialSuite ===== */
+.dash-grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+.dash-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:1000px){.dash-grid4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.dash-grid4,.dash-grid2{grid-template-columns:1fr}}
+.statcard{display:block;text-decoration:none;color:inherit;border-radius:16px;padding:18px 20px;border:1px solid rgba(35,32,51,.05)}
+.statcard-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.statcard-label{font-size:12px;font-weight:700;letter-spacing:.05em;color:#6f6b85;padding-top:4px}
+.statcard-icon{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;flex:none}
+.statcard-value{font-size:32px;font-weight:800;line-height:1.15;margin-top:10px}
+.statcard-support{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#6f6b85;font-size:13px;margin-top:2px}
+.statcard.lilas{background:#eef0fe}.statcard.lilas .statcard-icon{background:#dde1fc;color:#5457d6}
+.statcard.menta{background:#e7f8ef}.statcard.menta .statcard-icon{background:#c9efd9;color:#16a34a}
+.statcard.azul{background:#e9f2fe}.statcard.azul .statcard-icon{background:#d3e4fd;color:#2563eb}
+.statcard.neutro{background:#f7f4f1}.statcard.neutro .statcard-icon{background:#eae5e1;color:#78716c}
+.statcard.dms{background:linear-gradient(120deg,#f2eafd,#fdeef7)}.statcard.dms .statcard-icon{background:#e7dcfc;color:#7c3aed}
+.statcard.rosa{background:#fdeef4}.statcard.rosa .statcard-icon{background:#fbdce9;color:#db2777}
+.taxa-selo{display:inline-flex;align-items:center;gap:2px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.taxa-selo.otimo{background:#d9f5e3;color:#15803d}
+.taxa-selo.bom{background:#fef3c7;color:#b45309}
+.taxa-selo.atencao{background:#fee2e2;color:#b91c1c}
+
 /* ===== Dashboard/Fila/Calendário/Contas/Páginas ===== */
 .chart{background:#fafafc;border:1px solid var(--border);border-radius:12px;padding:14px}
 .lotecard{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(35,32,51,.05)}
