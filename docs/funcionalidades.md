@@ -228,6 +228,6 @@ Publicação" (clicar abre o detalhe do post).
   1 minuto por um agendador externo.
 - Upload de mídia direto do navegador para o Vercel Blob (o painel guarda a
   URL pública).
-- Banco Postgres (Neon) via Drizzle.
+- Banco Postgres via Drizzle (só depende de `DATABASE_URL`; a migração de provedor está no README, seção “Migração do banco: Neon → Supabase”).
 - Publicação somente pela API oficial da Meta (Graph API), com o token de
   cada Página guardado no servidor.

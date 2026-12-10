@@ -50,7 +50,7 @@ neste repositório. A especificação completa das telas está em
 | Peça | Escolha |
 |---|---|
 | App | **Next.js (App Router) + TypeScript** — páginas do painel + rotas de API no mesmo projeto |
-| Banco | **Postgres** (Neon) via `DATABASE_URL`, com **Drizzle** (schema em `lib/schema.ts`, migração em `drizzle/`) |
+| Banco | **Postgres** via `DATABASE_URL`, com **Drizzle** (schema em `lib/schema.ts`, migração em `drizzle/`). O app não depende de um provedor específico: nasceu no Neon e a troca para o Supabase é só trocar a variável (ver “Migração do banco: Neon → Supabase”) |
 | Arquivos | **Vercel Blob** — fotos/vídeos enviados da galeria do celular (upload direto do navegador, sem passar pela função serverless) |
 | Robô | Rota `GET`/`POST /api/cron` protegida por `CRON_SECRET`, chamada a cada 1 min por um **agendador externo gratuito** (cron-job.org); o `vercel.json` mantém um cron diário de reserva (limite do plano Hobby) |
 | Meta | Graph API, só no servidor (`lib/meta.ts`) |
@@ -64,7 +64,7 @@ nem para o Git.**
 
 ## Rodando localmente
 
-Pré-requisitos: Node 20+ e um Postgres (local ou um Neon gratuito).
+Pré-requisitos: Node 20+ e um Postgres (local, Neon ou Supabase — qualquer um serve).
 
 ```bash
 npm install
@@ -87,9 +87,11 @@ npm run build
 
 ## Publicando (GitHub + Vercel)
 
-1. **Banco (Neon):** na Vercel, abro o projeto → **Storage → Create Database
-   → Neon** (Marketplace). A integração cria a variável `DATABASE_URL`
-   automaticamente no projeto.
+1. **Banco:** na Vercel, abro o projeto → **Storage → Create Database →
+   Neon** (Marketplace). A integração cria a variável `DATABASE_URL`
+   automaticamente no projeto. (Para usar o Supabase no lugar, crio o projeto
+   lá e colo a connection string do pooler na variável — o passo a passo da
+   troca está em “Migração do banco: Neon → Supabase”.)
 2. **Vercel:** **Add New → Project → Import** deste repositório do GitHub.
    Framework: Next.js (detectado sozinho). Antes do primeiro deploy, defino
    as variáveis de ambiente:
@@ -112,6 +114,62 @@ npm run build
 5. **Armazenamento de arquivos (opcional, para a galeria).** Sigo a seção
    “Arquivos da galeria (Vercel Blob)” — sem ele, o painel funciona
    normalmente, só que as mídias dos posts são apenas por link.
+
+## Migração do banco: Neon → Supabase
+
+**Por que trocar?** No plano gratuito, o Neon mede o tempo de processamento
+do banco (100 CU-hours/mês) e **suspende o banco** se estourar — e o meu
+robô, chamando a cada 1 minuto, mantém o banco acordado quase 24h, o que
+caminha para estourar no meio do mês. O Supabase gratuito **não mede horas
+de processamento**: ele só pausa o projeto depois de **7 dias sem nenhum
+acesso** — e o robô acessa o banco a cada minuto, então o projeto nunca
+fica parado o bastante para pausar, mesmo se eu passar dias sem postar.
+
+O app não muda em nada: ele só lê `DATABASE_URL` e fala com qualquer
+Postgres (o cliente já roda com `prepare: false`, que é o que o pooler em
+modo transação exige, e liga o SSL sozinho nos hosts do Supabase). A virada
+é: **copiar os dados → trocar a variável → redeploy**.
+
+**Passo a passo da virada:**
+
+1. **Criar o projeto no Supabase** (supabase.com): conta gratuita → **New
+   project** → região **São Paulo (sa-east-1)** → senha do banco (guardar
+   bem). Esperar o projeto ficar pronto (~2 min).
+2. **Pegar a connection string do POOLER**: no projeto, **Connect** (ou
+   Settings → Database) → **Connection pooling** → URI da **porta 6543**
+   (modo transação). É essa URL que vai no destino e, depois, na Vercel.
+   Não usar a conexão direta (porta 5432): ela tem limite baixo de conexões
+   simultâneas e não é feita para serverless.
+3. **Copiar os dados** com o script que vem no repositório (ele recria o
+   schema no destino pelas migrations Drizzle, copia todas as tabelas
+   preservando IDs e confere as contagens linha a linha):
+
+   ```bash
+   SOURCE_DATABASE_URL="<URL atual do Neon>" \
+   TARGET_DATABASE_URL="<URL do pooler do Supabase, porta 6543>" \
+   npm run db:migrate-to -- --yes
+   ```
+
+   Sem `--yes`, o script só mostra o plano e não toca em nada. Ele **se
+   recusa** a rodar se o destino for igual à origem ou igual ao
+   `DATABASE_URL` do ambiente (proteção contra apagar o banco errado), e
+   termina com erro se qualquer contagem divergir.
+4. **Trocar a variável na Vercel**: projeto → **Settings → Environment
+   Variables** → editar `DATABASE_URL` (Production) colando a URL do pooler
+   do Supabase. **Anotar a URL antiga do Neon** antes de salvar (é o caminho
+   de volta).
+5. **Redeploy**: aba **Deployments** → ⋯ no último deploy → **Redeploy**
+   (editar variável não reinicia o app sozinho).
+6. **Conferir**: entrar no painel (a senha é a mesma), abrir **Dashboard**
+   (páginas e fila com os números de antes), **Contas Conectadas** e
+   **Configurações** (a última execução do robô tem que continuar
+   atualizando a cada minuto). Fazer um post de teste com “Publicar Agora”.
+
+**Como voltar atrás:** o banco do Neon continua lá, intacto — o script só
+lê dele. Se algo der errado no Supabase, é só recolocar a URL antiga do Neon
+na `DATABASE_URL` da Vercel e fazer redeploy; o painel volta exatamente de
+onde estava (posts agendados durante o problema podem precisar de uma
+olhada na Fila, pois foram gravados no banco novo).
 
 ## Robô automático (agendador externo gratuito)
 
@@ -229,6 +287,7 @@ components/     casca do painel (menu em grupos, barra superior) e o seletor de 
 lib/            schema do banco, cliente da Meta, robô, agendamento, autenticação, ordem de postagem
 docs/           especificação funcional do painel
 drizzle/        migração SQL gerada
+scripts/        ferramentas de manutenção (migração de banco entre Postgres)
 tests/          testes com a Graph API simulada (vitest)
 vercel.json     cron diário de reserva para /api/cron (o de 1 em 1 min é o agendador externo)
 .env.example    todas as variáveis explicadas
