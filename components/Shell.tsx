@@ -1,41 +1,47 @@
 "use client";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import {
+  BookOpen, Bot, CalendarDays, ChartColumn, ChevronRight, Flag, Inbox,
+  LayoutGrid, Link, LogOut, Settings, Smartphone, Send, SquarePen,
+  ListVideo, Users, type LucideIcon,
+} from "lucide-react";
+import TopBar from "@/components/TopBar";
 
-// Menu nos grupos/ordem do SocialSuite:
+// Menu nos grupos/ordem do SocialSuite, com ícones em todos os itens:
 // PRINCIPAL · PUBLICAÇÕES · GERENCIAR · SISTEMA.
-const GROUPS: { title: string; links: [string, string][] }[] = [
+const GROUPS: { title: string; links: [string, string, LucideIcon][] }[] = [
   {
     title: "PRINCIPAL",
     links: [
-      ["/", "Dashboard"],
-      ["/inbox", "Caixa de Entrada"],
+      ["/", "Dashboard", LayoutGrid],
+      ["/inbox", "Caixa de Entrada", Inbox],
     ],
   },
   {
     title: "PUBLICAÇÕES",
     links: [
-      ["/agendar", "Agendar Post"],
-      ["/fila", "Fila de Posts"],
-      ["/calendario", "Calendário"],
-      ["/insights", "Insights"],
+      ["/agendar", "Agendar Post", SquarePen],
+      ["/fila", "Fila de Posts", ListVideo],
+      ["/calendario", "Calendário", CalendarDays],
+      ["/insights", "Insights", ChartColumn],
     ],
   },
   {
     title: "GERENCIAR",
     links: [
-      ["/contas", "Contas Conectadas"],
-      ["/paginas", "Páginas"],
-      ["/respostas", "Central de Respostas"],
-      ["/links", "Encurtador de Links"],
-      ["/bio", "Link na Bio"],
+      ["/contas", "Contas Conectadas", Users],
+      ["/paginas", "Páginas", Flag],
+      ["/respostas", "Central de Respostas", Bot],
+      ["/links", "Encurtador de Links", Link],
+      ["/bio", "Link na Bio", Smartphone],
     ],
   },
   {
     title: "SISTEMA",
     links: [
-      ["/guia", "Guia da API Meta"],
-      ["/configuracoes", "Configurações"],
+      ["/guia", "Guia da API Meta", BookOpen],
+      ["/configuracoes", "Configurações", Settings],
     ],
   },
 ];
@@ -62,29 +68,48 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="logo">Publix<small>Suas publicações no automático.</small></div>
+        <div className="logo">
+          <span className="logo-tile"><Send size={19} /></span>
+          <span className="logo-text">Publix<small>Suas publicações no automático.</small></span>
+        </div>
         {GROUPS.map((g) => (
           <nav key={g.title} className="navgroup" aria-label={g.title}>
             <div className="navgroup-title">{g.title}</div>
-            {g.links.map(([href, label]) => (
-              <a key={href} className={`navlink${path === href ? " active" : ""}`} href={href}>{label}</a>
-            ))}
+            {g.links.map(([href, label, Icon]) => {
+              const active = path === href;
+              return (
+                <a key={href} className={`navlink${active ? " active" : ""}`} href={href}>
+                  <span className="navicon"><Icon size={16} /></span>
+                  <span className="navlabel">{label}</span>
+                  {active && <ChevronRight size={16} className="navchev" />}
+                </a>
+              );
+            })}
           </nav>
         ))}
-        <div style={{ marginTop: "auto" }}>
+        <div className="sidebar-foot">
           <div className="sidebar-user">
             <span className="avatarini">M</span>
             <div className="who">
-              <strong>Minha conta</strong>
+              <strong>Marcos Teixeira</strong>
               <span>Publix</span>
             </div>
-          </div>
-          <div style={{ padding: "10px 8px 0" }}>
-            <button className="btn sec small" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; }}>Sair</button>
+            <button
+              className="logoutbtn"
+              type="button"
+              aria-label="Sair"
+              title="Sair"
+              onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; }}
+            >
+              <LogOut size={18} />
+            </button>
           </div>
         </div>
       </aside>
-      <main className="main">{children}</main>
+      <div className="content">
+        <TopBar />
+        <main className="main">{children}</main>
+      </div>
     </div>
   );
 }
