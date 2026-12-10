@@ -174,7 +174,7 @@ function FormatSeg({ value, onChange }: { value: string; onChange: (v: string) =
   // "Post de Feed Normal" e Reels/Story como equivalentes no mesmo select.
   return (
     <>
-      <label>FORMATO</label>
+      <label className="ag-label">FORMATO</label>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="feed">📋 Post de Feed Normal</option>
         <option value="reels">🎬 Post de Reels</option>

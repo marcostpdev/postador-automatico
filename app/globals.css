@@ -741,3 +741,184 @@ button,input,select,textarea{touch-action:manipulation}
   .expand-link{font-size:13px}
 }
 @media(min-width:821px){.media-grid{grid-template-columns:repeat(auto-fill,96px)}}
+
+/* ===== Agendar Post: padrão único, tudo menor =====
+   Um só padrão de componente na tela inteira: campo de 42px de altura,
+   fonte de 14,5px, raio de 10px, respiro lateral de 12px e a setinha
+   sempre do mesmo tamanho, a 12px da borda direita e centralizada.
+   Rótulos todos iguais (11px) e espaçamento entre blocos uniforme. */
+.agendar-page{--ag-fh:42px;--ag-fr:10px;--ag-ff:14.5px;--ag-fpad:12px;--ag-gap:12px}
+.ag-head{margin-bottom:9px}
+.ag-head h1{font-size:20px}
+.ag-model-btn{padding:5px 9px;font-size:12px;border-radius:9px}
+.agendar-page .tabs{padding:4px;margin-bottom:10px;border-radius:12px}
+.agendar-page .tab{min-height:46px;padding:5px 3px;font-size:13.5px;border-radius:9px;line-height:1.18}
+.agendar-page .tab svg{width:14px;height:14px}
+.agendar-card{border-radius:14px;padding:14px;margin-bottom:10px}
+/* Rótulos: um tamanho só, mesma distância até o campo */
+.ag-label,.agendar label:not(.check):not(.ag-comment-title),.agendar-card label:not(.check):not(.ag-comment-title),.interval-group{font-size:11px;font-weight:700;letter-spacing:.07em;color:#8e8e9a;margin:0 0 5px}
+.ag-label-soft{font-size:11.5px;letter-spacing:0}
+/* Campos: altura, fonte, raio e respiro idênticos */
+.agendar input:not([type="checkbox"]):not([type="file"]):not([type="radio"]),
+.agendar-card input:not([type="checkbox"]):not([type="file"]):not([type="radio"]),
+.agendar select,.agendar-card select{
+  height:var(--ag-fh);font-size:var(--ag-ff);line-height:1.3;
+  padding:0 var(--ag-fpad);border-radius:var(--ag-fr);margin:0 0 var(--ag-gap)}
+.agendar textarea,.agendar-card textarea{
+  font-size:var(--ag-ff);line-height:1.42;padding:9px var(--ag-fpad);
+  border-radius:var(--ag-fr);margin:0 0 var(--ag-gap)}
+/* Setinha padronizada de todos os seletores */
+.agendar select,.agendar-card select{
+  appearance:none;-webkit-appearance:none;padding-right:34px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238e8e9a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+.agendar input[type="datetime-local"],.agendar-card input[type="datetime-local"]{padding-right:12px}
+.agendar input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+.agendar-card input[type="datetime-local"]::-webkit-calendar-picker-indicator{width:16px;height:16px;margin-left:8px;opacity:.65;cursor:pointer}
+.schedule-input{height:var(--ag-fh)}
+/* Seletor de páginas no mesmo padrão de campo */
+.agendar .pagepicker{border-radius:var(--ag-fr);margin:0 0 var(--ag-gap)}
+.pagepicker-head{height:var(--ag-fh);padding:0 var(--ag-fpad);font-size:var(--ag-ff);align-items:center}
+.pagepicker-head span:last-child{flex:none;width:14px;text-align:center;font-size:11px;line-height:1;color:#8e8e9a}
+/* COMPARTILHAR LINK em uma linha só, no padrão dos rótulos */
+.ag-link-label{flex-wrap:nowrap;gap:6px;align-items:center;white-space:nowrap}
+.ag-link-label svg{width:13px;height:13px}
+.link-warning{font-size:12.5px;margin:-6px 0 10px}
+/* Mídia compacta: grade de 4, caixa na altura do tile */
+.media-head{gap:7px;margin:2px 0 8px}
+.media-head .ag-label{font-size:11px}
+.media-count{font-size:10px;padding:2px 8px}
+.media-clear{font-size:12.5px}
+.media-box{border-radius:12px;padding:8px}
+.media-grid{grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:560px){.media-grid{grid-template-columns:repeat(4,1fr)}}
+.media-tile,.media-add{border-radius:9px}
+.media-add{font-size:12.5px;gap:3px}
+.media-add svg{width:22px;height:22px}
+.media-cover-badge{top:5px;left:5px;font-size:10.5px;padding:2px 6px}
+.media-remove{top:5px;right:5px;width:21px;height:21px}
+.media-urls{margin-top:8px}
+.media-urls summary{font-size:12px;padding:2px 0;color:#8e8e9a}
+.media-urls textarea{margin:7px 0 0}
+/* Legenda: cabeçalho alinhado com respiro, caixa mais baixa */
+.agendar .options-head{margin-top:12px !important;align-items:center;min-height:20px}
+.captionarea{min-height:86px;border-radius:var(--ag-fr) var(--ag-fr) 0 0 !important}
+.captionbar{min-height:38px;padding:2px 12px;margin:0 0 14px;border-radius:0 0 var(--ag-fr) var(--ag-fr);gap:12px}
+.captionbar .caption-icon-btn svg{width:20px;height:20px}
+.charcount{font-size:12px}
+.expand-link{font-size:13px;gap:4px}
+.expand-link svg{width:13px;height:13px}
+/* Primeiro Comentário: título e Expandir/emoji na mesma linha */
+.agendar .comment-head{flex-wrap:nowrap;margin-top:0 !important;gap:8px}
+.ag-comment-title{font-size:15px;line-height:1.25;white-space:nowrap;min-width:0}
+.ag-comment-soft{font-size:12.5px}
+.comment-head-actions{gap:10px;flex:none}
+.comment-head-actions .caption-icon-btn{padding:2px}
+.comment-head-actions .caption-icon-btn svg{width:20px;height:20px}
+.comment-modes{padding:4px;margin:8px 0 10px;border-radius:11px}
+.comment-modes button{font-size:13px;padding:7px 3px;border-radius:8px;line-height:1.25}
+.comment-row{gap:9px}
+.comment-row .comment-textarea{min-height:78px;padding:9px 12px;margin:0}
+.comment-upload-box{width:72px;height:78px;border-radius:var(--ag-fr)}
+.comment-upload-box svg{width:22px;height:22px}
+/* Deletar às / Atrasar: mesma altura dos campos, tudo centralizado */
+.comment-delete-strip{height:var(--ag-fh);min-height:var(--ag-fh);padding:0 var(--ag-fpad);margin:10px 0 8px;border-radius:var(--ag-fr);align-items:center;gap:10px}
+.comment-delete-label{font-size:14px;gap:6px}
+.comment-delete-label svg{width:15px;height:15px}
+.comment-delete-strip select{height:40px;margin:0;padding:0 26px 0 8px;font-size:14px;text-align:right;background-position:right 2px center}
+.comment-delay-box{height:var(--ag-fh);padding:0 var(--ag-fpad);margin:0 0 4px;border-radius:var(--ag-fr);gap:8px}
+.comment-delay-label{font-size:14px;gap:6px}
+.comment-delay-label svg{width:15px;height:15px}
+.comment-delay-box input{width:50px;height:32px;padding:4px 6px;font-size:14px;border-radius:8px;margin:0}
+.comment-delay-unit{font-size:12px}
+.second-comment-btn{font-size:13.5px;padding:6px 0}
+/* Opções do post no mesmo padrão */
+.options-card .options-head{margin-top:0 !important}
+.options-card .options-head + div{margin-top:11px !important}
+.options-card h2{font-size:16px}
+.options-card h2 svg{width:18px;height:18px}
+.options-card .check{font-size:14px;gap:10px;margin:7px 0}
+.options-card .ag-label{margin-top:12px !important}
+.switch{width:38px;height:21px}
+.switch .track:before{width:15px;height:15px;top:2px;left:2px}
+.switch input:checked + .track:before{transform:translateX(17px)}
+.options-card .helptext,.agendar .helptext{font-size:12px;line-height:1.45;margin:4px 0 10px}
+.interval-group{margin:10px 0 6px}
+.interval-chips{gap:6px}
+.interval-chip{min-height:32px;padding:5px 12px;font-size:13px}
+.interval-box .row input{width:54px !important;height:var(--ag-fh);padding:0 10px;font-size:14px;border-radius:var(--ag-fr);margin:0}
+.delete-post-row select{height:var(--ag-fh);font-size:var(--ag-ff);margin:0 0 8px}
+.republish-card{border-radius:12px;padding:14px 12px 12px;margin-top:16px}
+.republish-badge{font-size:10.5px;padding:2px 10px;top:-10px;left:12px}
+.republish-title{font-size:13px;gap:7px}
+.republish-title svg{width:16px;height:16px}
+.clear-all-btn{font-size:12.5px;padding:3px 0}
+.ag-actions{gap:9px;margin-top:7px}
+.ag-actions .btn{min-height:46px;padding:11px 10px;font-size:14.5px;border-radius:11px}
+/* Modal de páginas um degrau menor, no mesmo padrão */
+.pp-head{padding:14px 15px 3px}
+.pp-title{font-size:18px}
+.pp-search{margin:9px 15px 0}
+.pp-search input{height:40px;font-size:14px;border-radius:var(--ag-fr);padding:0 12px 0 36px}
+.pp-links{padding:9px 15px 3px}
+.pp-link{font-size:13.5px}
+.pp-list{padding:3px 15px 8px}
+.pp-row{padding:7px 0;gap:10px}
+.pp-name{font-size:14.5px}
+.pp-via{font-size:11.5px}
+.pp-check{width:19px;height:19px}
+.pp-badge{width:24px;height:24px;font-size:12.5px}
+.pp-done{min-height:46px;font-size:15px;border-radius:11px;padding:10px 12px}
+@media(max-width:380px){
+  .ag-head h1{font-size:19px}
+  .agendar-page .tab{font-size:13px;min-height:44px}
+  .ag-comment-title{font-size:14px}
+  .ag-comment-soft{font-size:11.5px}
+  .expand-link{font-size:12.5px}
+  .comment-head-actions{gap:8px}
+  .ag-link-label{font-size:10.5px;letter-spacing:.05em}
+  .ag-link-label .ag-label-soft{font-size:11px}
+  .comment-delay-label{font-size:13px}
+  .comment-delay-box input{width:46px}
+  .media-head .ag-label{font-size:10.5px;letter-spacing:.05em}
+}
+@media(min-width:821px){.media-grid{grid-template-columns:repeat(auto-fill,84px)}}
+/* Correções da comparação: setinha visível também no escuro (a regra do
+   tema escuro apagava a imagem), campo do atraso na altura certa e
+   cabeçalhos sem sobrepor em telas estreitas. */
+.agendar-page .agendar select,.agendar-page .agendar-card select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238e8e9a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+.agendar-page .comment-delete-strip select{background-position:right 2px center}
+.comment-delay-box input{height:32px !important;padding:4px 6px !important;text-align:center}
+.interval-box .row input{height:var(--ag-fh) !important;padding:0 10px !important}
+@media(max-width:380px){
+  .ag-link-label{font-size:10px;letter-spacing:.03em;gap:4px}
+  .ag-link-label .ag-label-soft{font-size:10.5px}
+  .ag-link-label svg{width:12px;height:12px}
+  .ag-comment-title{font-size:13.5px}
+  .ag-comment-soft{font-size:11px}
+  .comment-head{gap:6px}
+  .comment-head .expand-link{font-size:12px}
+  .comment-head-actions{gap:8px}
+  .comment-head-actions .caption-icon-btn svg{width:18px;height:18px}
+  .comment-delay-label{font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+  .comment-delay-box input{width:44px}
+  .comment-delay-unit{font-size:11.5px}
+  .second-comment-btn{font-size:13px}
+}
+.comment-delay-box input{padding:0 6px !important;line-height:30px}
+@media(max-width:380px){
+  .ag-link-label{letter-spacing:0}
+  .ag-link-label .ag-label-soft{font-size:10px}
+}
+.pp-search input{padding-left:36px !important}
+@media(max-width:380px){
+  .ag-comment-title{font-size:13px}
+  .ag-comment-soft{font-size:10.5px}
+  .comment-delay-box{gap:6px}
+  .comment-delay-label{font-size:12px}
+  .comment-delay-box input{width:42px}
+  .comment-delay-unit{font-size:11px}
+}
+@media(max-width:380px){.comment-delay-label{font-size:11.5px}}
