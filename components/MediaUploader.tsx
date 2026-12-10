@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, Image as ImageIcon, Plus, Upload, X } from "lucide-react";
+import { ChevronDown, Image as ImageIcon, Upload, X } from "lucide-react";
 import { api } from "@/components/api";
 import { uploadMediaFile } from "@/components/upload";
 import {
@@ -217,10 +217,11 @@ export default function MediaUploader({
                   type="button"
                   className="media-add"
                   disabled={blobOn === null}
+                  title="Adicionar fotos ou vídeos"
+                  aria-label="Adicionar fotos ou vídeos"
                   onClick={() => fileRef.current?.click()}
                 >
-                  <Plus size={22} color="#a78bfa" aria-hidden />
-                  <span>+ Foto</span>
+                  <Upload size={22} color="#38bdf8" aria-hidden />
                 </button>
               )}
             </div>

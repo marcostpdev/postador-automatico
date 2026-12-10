@@ -572,7 +572,7 @@ function SinglePost({
           />
           <div className="captionbar">
             <EmojiButton textareaRef={msgRef} value={message} onChange={setMessage} label={<SmileColorIcon size={20} />} className="caption-icon-btn" />
-            <button type="button" className="caption-icon-btn" title="Inserir #" aria-label="Inserir #" onClick={() => insertInMessage("#")}><Hash size={20} color="#f472b6" aria-hidden /></button>
+            <button type="button" className="caption-icon-btn caption-hash-btn" title="Inserir #" aria-label="Inserir #" onClick={() => insertInMessage("#")}><Hash size={18} color="currentColor" aria-hidden /></button>
             {expanded && (
               <>
                 <button type="button" className="caption-text-btn" onClick={() => insertInMessage("[Olá|Oi]", true)}>Spintax</button>

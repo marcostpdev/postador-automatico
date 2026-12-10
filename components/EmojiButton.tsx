@@ -35,14 +35,14 @@ export default function EmojiButton({
   const [popLeft, setPopLeft] = useState(0);
   const wrapRef = useRef<HTMLSpanElement>(null);
 
-  // O painel tem 252px e abre a partir do botão: se o botão está perto da
+  // O painel tem 224px e abre a partir do botão: se o botão está perto da
   // borda direita (emoji do Primeiro Comentário), desloca o painel para a
   // esquerda o quanto for preciso para caber inteiro dentro da tela.
   function clampPop() {
     const el = wrapRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const width = Math.min(252, window.innerWidth - 16);
+    const width = Math.min(224, window.innerWidth - 16);
     let left = 0;
     if (rect.left + width > window.innerWidth - 8) left = window.innerWidth - 8 - width - rect.left;
     if (rect.left + left < 8) left = 8 - rect.left;

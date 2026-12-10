@@ -967,3 +967,37 @@ button,input,select,textarea{touch-action:manipulation}
 .comment-delay-box{align-items:center}
 .comment-delay-box>*{align-self:center}
 .comment-delay-box input{margin:0 !important}
+
+/* ===== Agendar Post: botão de mídia padronizado com o do comentário =====
+   O tile de adicionar mídia fica igual à caixa de upload do Primeiro
+   Comentário: caixa escura de borda sólida, mesmo raio, só o ícone azul
+   de upload centralizado, sem legenda. Sem a caixa larga vazia ao redor:
+   o tile fica sozinho na grade, alinhado com as miniaturas. */
+.media-box{border:0;background:transparent;padding:0}
+[data-theme="dark"] .media-box{background:transparent;border-color:transparent}
+.media-box.dragover{outline:2px dashed var(--primary);outline-offset:4px;border-radius:12px}
+.media-add,.comment-upload-box{
+  border:1px solid var(--border);border-radius:var(--ag-fr,10px);
+  background:var(--card2);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-family:inherit;padding:0}
+[data-theme="dark"] .media-add,[data-theme="dark"] .comment-upload-box{
+  background:#16161d;border-color:#2b2b35}
+.media-add:hover:not(:disabled),.comment-upload-box:hover:not(:disabled){background:var(--card)}
+[data-theme="dark"] .media-add:hover:not(:disabled),
+[data-theme="dark"] .comment-upload-box:hover:not(:disabled){background:#1c1c26}
+.media-add svg,.comment-upload-box svg{width:22px;height:22px;flex:none}
+.media-add:disabled{opacity:.55;cursor:not-allowed}
+
+/* ===== Agendar Post: emojis padronizados e menores =====
+   Painel compacto no padrão da tela: 224px de largura, grade de 7
+   colunas alinhada, células uniformes de 28px e emoji de 17px.
+   Os botões que abrem o painel (legenda e comentário) ficam com 18px,
+   no mesmo tamanho do # vizinho. */
+.emojipop{width:224px;padding:8px;gap:2px;border-radius:10px}
+.emojipop button{font-size:17px;line-height:1;padding:0;height:28px;
+  display:flex;align-items:center;justify-content:center;border-radius:7px}
+.captionbar .caption-icon-btn svg,
+.comment-head-actions .caption-icon-btn svg{width:18px;height:18px}
+/* O # da legenda é branco no escuro e escuro no claro, sempre visível. */
+.caption-hash-btn{color:#232033}
+[data-theme="dark"] .caption-hash-btn{color:#fff}
