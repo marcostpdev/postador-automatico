@@ -29,20 +29,12 @@ function StatCard({ href, tone, icon: Icon, label, value, children }: {
 
 export default function Dashboard() {
   const [data, setData] = useState<any>(null);
-  const [msg, setMsg] = useState("");
 
   async function load() {
     const [posts, acc, rules] = await Promise.all([api("/api/posts"), api("/api/accounts"), api("/api/rules")]);
     setData({ posts: posts.posts || [], accounts: acc.accounts || [], pages: acc.pages || [], rules: rules.rules || [] });
   }
   useEffect(() => { load(); }, []);
-
-  async function runRobot() {
-    setMsg("Rodando o robô…");
-    const r = await api("/api/robot/run", { method: "POST" });
-    setMsg(r.ok ? `Robô: ${r.published} publicado(s), ${r.comments} comentário(s), ${r.failed} falha(s).` : `Erro: ${r.error}`);
-    load();
-  }
 
   if (!data) return <p>Carregando…</p>;
   const ag = data.posts.filter((p: any) => p.status === "agendado");
@@ -68,7 +60,6 @@ export default function Dashboard() {
     <div>
       <h1>Dashboard</h1>
       <p className="sub">Visão geral da sua operação</p>
-      {msg && <div className="alert aviso">{msg}</div>}
       <div className="dash-grid4">
         <StatCard href="/fila" tone="lilas" icon={Calendar} label="POSTS NA FILA" value={stats.postsNaFila}>
           Aguardando publicação
@@ -120,12 +111,6 @@ export default function Dashboard() {
             <line x1={0} y1={H} x2={W} y2={H} stroke="var(--border)" />
           </svg>
         </div>
-      </div>
-      <div className="card">
-        <h2>Robô publicador</h2>
-        <p style={{ color: "var(--muted)" }}>O robô roda sozinho a cada 5 minutos (agendador externo — ver Configurações) e publica o que venceu, com os comentários automáticos. Você também pode rodar agora:</p>
-        <button className="btn" onClick={runRobot}>Rodar robô agora</button>{" "}
-        <a className="btn sec" href="/agendar">+ Agendar post</a>
       </div>
       <div className="card">
         <h2>Próximos posts</h2>
