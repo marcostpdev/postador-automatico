@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { MetaClient } from "./meta";
 import { planNextRepeat } from "./schedule";
@@ -55,18 +55,22 @@ async function publishOnePost(db: ReturnType<typeof getDb>, post: PostRow, meta:
       }
 
       let firstDone = false;
+      let commentError: string | null = null;
       if (post.firstComment) {
         try {
           await meta.comment(fbId, page.pageToken, { message: renderPostText(post.firstComment, page.name), imageUrl: post.firstCommentImage || undefined });
           firstDone = true;
           result.comments++;
         } catch (e: any) {
+          // O erro fica GRAVADO no post (visível no painel), nunca só no
+          // resumo da execução — e o robô tenta de novo nas próximas rodadas.
+          commentError = `1º comentário falhou: ${e?.message || "erro desconhecido"}`.slice(0, 500);
           result.details.push(`Post ${post.id}: publicado, mas o 1º comentário falhou (${e.message}).`);
         }
       }
 
       await db.update(schema.posts)
-        .set({ status: "publicado", fbPostId: fbId, publishedAt: now, firstCommentDone: firstDone, error: null })
+        .set({ status: "publicado", fbPostId: fbId, publishedAt: now, firstCommentDone: firstDone, error: commentError })
         .where(eq(schema.posts.id, post.id));
       result.published++;
       result.details.push(`Post ${post.id} publicado na página ${page.name} (${fbId}).`);
@@ -195,6 +199,40 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
 
   for (const post of due) {
     await publishOnePost(db, post, meta, now, result);
+  }
+
+  // Primeiros comentários pendentes: se a tentativa junto ao post falhou
+  // (queda, limite momentâneo da Meta etc.), o robô tenta de novo a cada
+  // rodada por até 24h — o comentário nunca se perde em silêncio, e cada
+  // falha atualiza o erro gravado no post.
+  const pendingFirst = await db
+    .select()
+    .from(schema.posts)
+    .where(and(
+      eq(schema.posts.status, "publicado"),
+      eq(schema.posts.firstCommentDone, false),
+      isNotNull(schema.posts.fbPostId),
+      isNotNull(schema.posts.firstComment),
+      isNotNull(schema.posts.publishedAt),
+      gte(schema.posts.publishedAt, new Date(now.getTime() - 24 * 60 * 60 * 1000))
+    ))
+    .orderBy(asc(schema.posts.publishedAt))
+    .limit(20);
+  for (const post of pendingFirst) {
+    if (!post.firstComment?.trim() || !post.fbPostId) continue;
+    const pageRows = await db.select().from(schema.pages).where(eq(schema.pages.id, post.pageId)).limit(1);
+    const page = pageRows[0];
+    if (!page?.pageToken) continue;
+    try {
+      await meta.comment(post.fbPostId, page.pageToken, { message: renderPostText(post.firstComment, page.name), imageUrl: post.firstCommentImage || undefined });
+      await db.update(schema.posts).set({ firstCommentDone: true, error: null }).where(eq(schema.posts.id, post.id));
+      result.comments++;
+      result.details.push(`Post ${post.id}: 1º comentário publicado na nova tentativa.`);
+    } catch (e: any) {
+      const msg = `1º comentário falhou: ${e?.message || "erro desconhecido"}`.slice(0, 500);
+      await db.update(schema.posts).set({ error: msg }).where(eq(schema.posts.id, post.id));
+      result.details.push(`Post ${post.id}: nova tentativa do 1º comentário falhou (${e?.message}).`);
+    }
   }
 
   // Segundos comentários vencidos

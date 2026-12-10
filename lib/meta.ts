@@ -50,7 +50,9 @@ function traduzErro(e: any): MetaError {
 export const SEM_ID_MSG = "A Meta não confirmou a criação do post (resposta sem ID).";
 
 function requirePostId(data: any): string {
-  const id = (data?.id || data?.post_id) as string | undefined;
+  // Em foto única, a resposta traz id (da FOTO) e post_id (do POST): o post
+  // é o alvo certo de comentários e do "Ver no Facebook" — post_id primeiro.
+  const id = (data?.post_id || data?.id) as string | undefined;
   if (!id || !String(id).trim()) throw new MetaError(SEM_ID_MSG);
   return String(id);
 }

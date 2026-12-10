@@ -79,6 +79,15 @@ describe("MetaClient com API simulada", () => {
     expect(calls.map((c) => c.method)).toEqual(["POST", "POST"]);
   });
 
+  it("foto única: usa o post_id (do POST), não o id da foto", async () => {
+    const { fn } = mockFetch({
+      [`POST /v21.0/P1/photos`]: { id: "FOTO1", post_id: "P1_POSTFOTO" },
+    });
+    const meta = new MetaClient(fn, BASE);
+    const id = await meta.publishPhotoPost("P1", "PT", { message: "Foto", imageUrls: ["https://x/1.jpg"] });
+    expect(id).toBe("P1_POSTFOTO");
+  });
+
   it("publica post com 2 fotos (uploads não publicados + feed anexado)", async () => {
     let uploads = 0;
     const { fn } = mockFetch({
