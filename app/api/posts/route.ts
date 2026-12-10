@@ -4,6 +4,10 @@ import { requireAuth } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
 import { nextGridSlot, nextGridSlotZoned, nextSlot } from "@/lib/schedule";
 import { publishPostsNow } from "@/lib/robot";
+import { ensurePostCommentColumns } from "@/lib/ensure-schema";
+import {
+  resolveFirstComment, sanitizeCommentDelayMinutes, sanitizeCommentDeleteAfterMinutes,
+} from "@/lib/first-comment";
 
 // "Publicar Agora" publica de verdade dentro desta requisição (várias
 // chamadas à Meta, ~3 s cada): damos o maior tempo de função disponível.
@@ -12,6 +16,7 @@ export const maxDuration = 60;
 export async function GET() {
   const denied = await requireAuth();
   if (denied) return denied;
+  await ensurePostCommentColumns();
   const db = getDb();
   const rows = await db.select().from(schema.posts).orderBy(desc(schema.posts.scheduledAt)).limit(500);
   const pages = await db.select().from(schema.pages);
@@ -19,13 +24,19 @@ export async function GET() {
   return Response.json({ ok: true, posts: rows.map((p) => ({ ...p, pageName: pageName.get(p.pageId) || `#${p.pageId}` })) });
 }
 
-// deleteAfter: { kind: "days", days } | { kind: "at", at } → deleteAt do post.
+// deleteAfter: { kind: "days", days } | { kind: "minutes", minutes } |
+// { kind: "at", at } → deleteAt do post.
 function deleteAtFrom(scheduledAt: Date, raw: any): Date | null {
   if (!raw || typeof raw !== "object") return null;
   if (raw.kind === "days") {
     const days = Number(raw.days);
     if (!isFinite(days)) return null;
     return new Date(scheduledAt.getTime() + days * 86400000);
+  }
+  if (raw.kind === "minutes") {
+    const minutes = Number(raw.minutes);
+    if (!isFinite(minutes) || minutes <= 0) return null;
+    return new Date(scheduledAt.getTime() + minutes * 60000);
   }
   if (raw.kind === "at") {
     const d = new Date(raw.at);
@@ -59,6 +70,8 @@ type Unit = {
   mediaUrls: string[];
   firstComment: string | null;
   firstCommentImage: string | null;
+  firstCommentDelayMinutes: number;
+  firstCommentDeleteAfterMinutes: number | null;
   secondComment: string | null;
   secondCommentDelayMinutes: number | null;
   secondCommentAt: string | null;
@@ -74,6 +87,8 @@ function unitFrom(src: any, fallbackSecondCommentAt: string | null = null): Unit
     mediaUrls: Array.isArray(src?.mediaUrls) ? src.mediaUrls.map(String).slice(0, 10) : [],
     firstComment: src?.firstComment ? String(src.firstComment) : null,
     firstCommentImage: src?.firstCommentImage ? String(src.firstCommentImage) : null,
+    firstCommentDelayMinutes: sanitizeCommentDelayMinutes(src?.firstCommentDelayMinutes),
+    firstCommentDeleteAfterMinutes: sanitizeCommentDeleteAfterMinutes(src?.firstCommentDeleteAfterMinutes),
     secondComment: src?.secondComment ? String(src.secondComment) : null,
     secondCommentDelayMinutes: src?.secondCommentDelayMinutes ? Number(src.secondCommentDelayMinutes) : null,
     secondCommentAt: src?.secondCommentAt ? String(src.secondCommentAt) : fallbackSecondCommentAt,
@@ -102,6 +117,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const pageIds: number[] = Array.isArray(body.pageIds) ? body.pageIds.map(Number).filter(Boolean) : [];
   if (!pageIds.length) return Response.json({ ok: false, error: "Escolha pelo menos uma Página." }, { status: 400 });
+  await ensurePostCommentColumns();
 
   const db = getDb();
   const batchId = `lote-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -166,7 +182,17 @@ export async function POST(req: Request) {
   // resumo as conta em scheduledLater para a mensagem avisar.
   const immediateIds: number[] = [];
   const immediateCutoff = Date.now() + 30_000;
-  async function createPost(pageId: number, unit: Unit, t: Date, deleteAt: Date | null, shiftMs: number): Promise<number> {
+  async function createPost(pageId: number, unit: Unit, t: Date, deleteAt: Date | null, shiftMs: number, pageIndex = 0): Promise<number> {
+    // Modo do 1º comentário (mesmo/variar/um por página): o texto final
+    // DESTA página é resolvido aqui e gravado no post dela.
+    const firstComment = resolveFirstComment({
+      mode: body.firstCommentMode,
+      base: unit.firstComment,
+      variants: Array.isArray(body.firstCommentVariants) ? body.firstCommentVariants.map(String) : null,
+      byPage: body.firstCommentByPage && typeof body.firstCommentByPage === "object" ? body.firstCommentByPage : null,
+      pageId,
+      pageIndex,
+    });
     const [row] = await db.insert(schema.posts).values({
       pageId,
       message: unit.message,
@@ -177,8 +203,10 @@ export async function POST(req: Request) {
       status: "agendado",
       batchId,
       deleteAt,
-      firstComment: unit.firstComment,
+      firstComment,
       firstCommentImage: unit.firstCommentImage,
+      firstCommentDelayMinutes: unit.firstCommentDelayMinutes || null,
+      firstCommentDeleteAfterMinutes: unit.firstCommentDeleteAfterMinutes,
       secondComment: unit.secondComment,
       secondCommentAt: secondCommentAtFor(unit, t, shiftMs),
       repeatEveryDays: body.repeatEveryDays ? Number(body.repeatEveryDays) : null,
@@ -220,7 +248,7 @@ export async function POST(req: Request) {
         times = times.map((t) => new Date(t.getTime() + intervalSeconds * 1000 * pi));
       }
       for (const t of times) {
-        const baseId = await createPost(pageId, unit, t, deleteAtFrom(t, effDeleteAfter), 0);
+        const baseId = await createPost(pageId, unit, t, deleteAtFrom(t, effDeleteAfter), 0, pi);
         baseCount++;
         if (publishNow && t.getTime() <= immediateCutoff) immediateIds.push(baseId);
         if (effRepublish) {
@@ -231,7 +259,7 @@ export async function POST(req: Request) {
             const extraDeleteAt = delOff !== null && delOff !== undefined
               ? new Date(extraAt.getTime() + delOff * 60000)
               : null;
-            await createPost(pageId, unit, extraAt, extraDeleteAt, offsetMs);
+            await createPost(pageId, unit, extraAt, extraDeleteAt, offsetMs, pi);
           }
         }
       }

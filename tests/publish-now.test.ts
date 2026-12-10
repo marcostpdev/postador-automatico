@@ -57,7 +57,10 @@ function makePost(over: any = {}) {
     id: 1, pageId: 10, message: "Bom dia!", link: null, mediaUrls: [],
     postType: "feed", scheduledAt: new Date(), status: "agendado",
     fbPostId: null, error: null, firstComment: null, firstCommentImage: null,
-    firstCommentDone: false, secondComment: null, secondCommentAt: null,
+    firstCommentDone: false, firstCommentDelayMinutes: null, firstCommentAt: null,
+    firstCommentId: null, firstCommentDeleteAfterMinutes: null,
+    firstCommentDeleteAt: null, firstCommentDeletedAt: null,
+    secondComment: null, secondCommentAt: null,
     secondCommentDone: false, repeatEveryDays: null, repeatUntil: null,
     deleteAfterRepeat: false, batchId: "lote-teste", deleteAt: null,
     deletedAt: null, parentId: null, publishedAt: null, createdAt: new Date(),
@@ -162,5 +165,31 @@ describe("publishPostsNow (Publicar Agora)", () => {
     expect(r.failed).toBe(0);
     expect(r.pending).toBe(1);
     expect(r.published + r.failed + r.pending).toBe(3);
+  });
+
+  it("1º comentário sem atraso: guarda o ID do comentário e o horário de deletar", async () => {
+    h.state.posts = [makePost({ id: 1, firstComment: "Link!", firstCommentDeleteAfterMinutes: 60 })];
+    const now = new Date("2026-12-10T09:15:00.000Z");
+    const meta = new MetaClient(okFetch() as any, "https://graph.facebook.com/v21.0");
+    const r = await publishPostsNow([1], { meta, now });
+    expect(r.comments).toBe(1);
+    const upd = h.state.updates.find((u) => u.status === "publicado");
+    expect(upd.firstCommentDone).toBe(true);
+    expect(upd.firstCommentId).toBe("CM_1");
+    expect(upd.firstCommentDeleteAt.toISOString()).toBe("2026-12-10T10:15:00.000Z");
+  });
+
+  it("1º comentário com atraso: não comenta junto, fica pendente com horário", async () => {
+    h.state.posts = [makePost({ id: 1, firstComment: "Link!", firstCommentDelayMinutes: 30 })];
+    const now = new Date("2026-12-10T09:15:00.000Z");
+    let commentCalls = 0;
+    const meta = new MetaClient(okFetch(() => { commentCalls++; }) as any, "https://graph.facebook.com/v21.0");
+    const r = await publishPostsNow([1], { meta, now });
+    expect(r.published).toBe(1);
+    expect(r.comments).toBe(0);
+    const upd = h.state.updates.find((u) => u.status === "publicado");
+    expect(upd.firstCommentDone).toBe(false);
+    expect(upd.firstCommentAt.toISOString()).toBe("2026-12-10T09:45:00.000Z");
+    expect(upd.error).toBeNull();
   });
 });

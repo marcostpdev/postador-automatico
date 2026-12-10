@@ -198,6 +198,11 @@ export class MetaClient {
     return data.id as string;
   }
 
+  // Apaga um comentário pelo ID dele (mesma rota DELETE da Graph API).
+  async deleteComment(commentId: string, pageToken: string) {
+    return this.deletePost(commentId, pageToken);
+  }
+
   async deletePost(postId: string, pageToken: string) {
     const url = new URL(`${this.base}/${postId}`);
     url.searchParams.set("access_token", pageToken);

@@ -58,6 +58,15 @@ export const posts = pgTable("posts", {
   firstComment: text("first_comment"),
   firstCommentImage: text("first_comment_image"),
   firstCommentDone: boolean("first_comment_done").default(false).notNull(),
+  // Atraso do 1º comentário: minutos depois do post (0/null = junto) e o
+  // horário em que ele deve sair (gravado na publicação). O ID do
+  // comentário no Facebook fica salvo para a exclusão programada dele.
+  firstCommentDelayMinutes: integer("first_comment_delay_minutes"),
+  firstCommentAt: timestamp("first_comment_at"),
+  firstCommentId: text("first_comment_id"),
+  firstCommentDeleteAfterMinutes: integer("first_comment_delete_after_minutes"),
+  firstCommentDeleteAt: timestamp("first_comment_delete_at"),
+  firstCommentDeletedAt: timestamp("first_comment_deleted_at"),
   secondComment: text("second_comment"),
   secondCommentAt: timestamp("second_comment_at"),
   secondCommentDone: boolean("second_comment_done").default(false).notNull(),
@@ -76,6 +85,8 @@ export const posts = pgTable("posts", {
   index("posts_status_scheduled_idx").on(t.status, t.scheduledAt),
   index("posts_status_second_comment_idx").on(t.status, t.secondCommentAt),
   index("posts_status_delete_idx").on(t.status, t.deleteAt),
+  index("posts_status_first_comment_idx").on(t.status, t.firstCommentAt),
+  index("posts_first_comment_delete_idx").on(t.firstCommentDeleteAt),
 ]);
 
 export const templates = pgTable("templates", {

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image as ImageIcon } from "lucide-react";
+import { Image as ImageIcon, Plus, X } from "lucide-react";
 import { api } from "@/components/api";
 import { uploadMediaFile } from "@/components/upload";
 import {
@@ -178,6 +178,7 @@ export default function MediaUploader({
     );
   }
 
+  const gridMode = !singleMode;
   return (
     <div>
       <input
@@ -188,35 +189,78 @@ export default function MediaUploader({
         style={{ display: "none" }}
         onChange={(e) => onPickFiles(e.target.files)}
       />
-      <div
-        className={`dropzone${drag ? " dragover" : ""}`}
-        role="button"
-        tabIndex={0}
-        onClick={() => fileRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
-      >
-        <div className="dz-icon" aria-hidden><ImageIcon size={30} /></div>
-        <div className="dz-title">Arraste os arquivos aqui ou clique para fazer upload</div>
-        {singleMode ? (
-          <div className="dz-sub">Selecione 1 foto para anexar ao comentário</div>
-        ) : (
-          <div className="dz-sub">Selecione 1 ou até {max} fotos/vídeos para criar um <a href="#carrossel" onClick={(e) => e.preventDefault()}>Carrossel / Álbum</a></div>
-        )}
-        <div className="dz-sub">Todos os formatos de imagem (jpg, png, webp, gif, avif, bmp, svg) e vídeos (mp4, mov, webm) — até {MAX_FILE_MB} MB por arquivo</div>
-        <button
-          type="button"
-          className="btn sec small"
-          style={{ marginTop: 10 }}
-          disabled={blobOn === null}
-          onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
+      {gridMode ? (
+        <>
+          <div
+            className={`media-box${drag ? " dragover" : ""}`}
+            onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
+          >
+            <div className="media-grid">
+              {items.map((it, idx) => (
+                <div key={it.id} className="media-tile">
+                  {it.kind === "video"
+                    ? <video src={it.preview} muted playsInline preload="metadata" />
+                    : <img src={it.preview} alt={it.name} />}
+                  <span className="media-cover-badge">{idx + 1}{idx === 0 ? " (Capa)" : ""}</span>
+                  <button type="button" className="media-remove" title="Remover" aria-label={`Remover mídia ${idx + 1}`} onClick={() => removeItem(it.id)}>
+                    <X size={15} strokeWidth={3} />
+                  </button>
+                  {it.status === "enviando" && <span className="media-status">Enviando… {it.progress}%</span>}
+                  {it.status === "erro" && <span className="media-status erro">Erro no envio</span>}
+                </div>
+              ))}
+              {items.length < max && (
+                <button
+                  type="button"
+                  className="media-add"
+                  disabled={blobOn === null}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Plus size={26} aria-hidden />
+                  <span>+ Foto</span>
+                </button>
+              )}
+            </div>
+          </div>
+          <p className="helptext" style={{ marginTop: 6 }}>
+            Toque em + Foto para escolher da galeria do celular (1 a {max} fotos/vídeos, até {MAX_FILE_MB} MB cada). A primeira mídia é a capa.
+          </p>
+          {items.filter((i) => i.status === "erro").map((it) => (
+            <div key={`err-${it.id}`} className="row" style={{ marginBottom: 8 }}>
+              <span className="sub" style={{ margin: 0 }}>{it.name}: {it.error || "falha no envio"}</span>
+              <button type="button" className="btn sec small" onClick={() => retry(it)}>Tentar de novo</button>
+            </div>
+          ))}
+        </>
+      ) : (
+        <div
+          className={`dropzone${drag ? " dragover" : ""}`}
+          role="button"
+          tabIndex={0}
+          onClick={() => fileRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
         >
-          Escolher da galeria do celular
-        </button>
-      </div>
+          <div className="dz-icon" aria-hidden><ImageIcon size={30} /></div>
+          <div className="dz-title">Arraste os arquivos aqui ou clique para fazer upload</div>
+          <div className="dz-sub">Selecione 1 foto para anexar ao comentário</div>
+          <div className="dz-sub">Todos os formatos de imagem (jpg, png, webp, gif, avif, bmp, svg) e vídeos (mp4, mov, webm) — até {MAX_FILE_MB} MB por arquivo</div>
+          <button
+            type="button"
+            className="btn sec small"
+            style={{ marginTop: 10 }}
+            disabled={blobOn === null}
+            onClick={(e) => { e.stopPropagation(); fileRef.current?.click(); }}
+          >
+            Escolher da galeria do celular
+          </button>
+        </div>
+      )}
       {err && <div className="alert erro">{err}</div>}
-      {items.length > 0 && (
+      {singleMode && items.length > 0 && (
         <div className="mediagrid">
           {items.map((it) => (
             <div key={it.id} className="mediathumb">
@@ -247,7 +291,6 @@ export default function MediaUploader({
             onChange={(e) => { setUrlText(e.target.value); emit(itemsRef.current, e.target.value); }}
             placeholder={"https://…/foto1.jpg\nhttps://…/foto2.jpg"}
           />
-          <p className="sub" style={{ margin: 0 }}>{value.length} de {max} mídias neste post.</p>
         </>
       )}
     </div>

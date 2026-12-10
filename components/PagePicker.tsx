@@ -67,7 +67,7 @@ export default function PagePicker({
   return (
     <div className="pagepicker">
       <button type="button" className="pagepicker-head" onClick={() => setOpen(true)}>
-        <span>{n ? `${n} página(s) selecionada(s)` : "Selecione as páginas destino..."}</span>
+        <span>{n ? `${n} página${n === 1 ? "" : "s"} selecionada${n === 1 ? "" : "s"}` : "Selecione as páginas destino..."}</span>
         <span aria-hidden>▾</span>
       </button>
       {open && (

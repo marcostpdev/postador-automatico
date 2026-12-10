@@ -7,6 +7,15 @@ import MediaUploader from "@/components/MediaUploader";
 import BatchUploader, { type BatchItem } from "@/components/BatchUploader";
 import EmojiButton, { insertAtCursor } from "@/components/EmojiButton";
 import { parseCsvPosts, type CsvPostItem } from "@/lib/csv";
+import {
+  AGENDAR_PREFS_KEY, DEFAULT_PAGE_INTERVAL_SECONDS, namesForSelection,
+  parseAgendarPrefs, resolveInitialSelection, serializeAgendarPrefs,
+  type AgendarPrefs,
+} from "@/lib/agendar-prefs";
+import {
+  BarChart3, CalendarClock, Clock3, Expand, Hash, Link2, PanelRightClose,
+  Repeat2, Settings2, Trash2,
+} from "lucide-react";
 
 // ---------- helpers ----------
 function toLocalInput(d: Date): string {
@@ -83,6 +92,71 @@ const PAGE_INTERVAL_OPTIONS: [string, string][] = [
   ["1800", "30 minutos"],
 ];
 
+// Intervalo entre páginas em chips (segundos e minutos) + personalizado,
+// como na tela de referência. O valor é sempre em segundos.
+const INTERVAL_SECOND_CHIPS = [10, 20, 30, 45];
+const INTERVAL_MINUTE_CHIPS: [number, string][] = [
+  [60, "1 min"], [180, "3 min"], [300, "5 min"], [600, "10 min"],
+  [900, "15 min"], [1200, "20 min"], [1800, "30 min"], [3600, "1 hora"],
+];
+function IntervalChips({ value, onChange }: { value: number; onChange: (seconds: number) => void }) {
+  const [customMin, setCustomMin] = useState(Math.floor(value / 60));
+  const [customSec, setCustomSec] = useState(value % 60);
+  useEffect(() => { setCustomMin(Math.floor(value / 60)); setCustomSec(value % 60); }, [value]);
+  const chip = (seconds: number, label: string) => (
+    <button
+      key={label}
+      type="button"
+      className={`interval-chip${value === seconds ? " active" : ""}`}
+      aria-pressed={value === seconds}
+      onClick={() => onChange(seconds)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="interval-box">
+      <p className="interval-group">SEGUNDOS <span className="interval-warn">(mínimo recomendado: 10s)</span></p>
+      <div className="interval-chips">{INTERVAL_SECOND_CHIPS.map((sec) => chip(sec, `${sec}s`))}</div>
+      <p className="interval-group">MINUTOS</p>
+      <div className="interval-chips">{INTERVAL_MINUTE_CHIPS.map(([sec, label]) => chip(sec, label))}</div>
+      <p className="interval-group">PERSONALIZADO (MINUTOS + SEGUNDOS)</p>
+      <div className="row">
+        <input
+          type="number" min={0} value={customMin} aria-label="Minutos personalizados"
+          style={{ width: 92, margin: 0 }}
+          onChange={(e) => { const m = Math.max(0, Number(e.target.value) || 0); setCustomMin(m); onChange(m * 60 + customSec); }}
+        />
+        <span style={{ fontSize: 14 }}>min</span>
+        <input
+          type="number" min={0} max={59} value={customSec} aria-label="Segundos personalizados"
+          style={{ width: 92, margin: 0 }}
+          onChange={(e) => { const sec = Math.min(59, Math.max(0, Number(e.target.value) || 0)); setCustomSec(sec); onChange(customMin * 60 + sec); }}
+        />
+        <span style={{ fontSize: 14 }}>s</span>
+        {value === 0 && <span className="helptext" style={{ margin: 0 }}>0 = todas juntas, na hora exata.</span>}
+      </div>
+    </div>
+  );
+}
+
+// "Deletar às" do 1º comentário: prazo depois que o comentário sair.
+const COMMENT_DELETE_OPTIONS: [string, string][] = [
+  ["", "Não deletar o comentário"],
+  ["15", "15 min depois"], ["30", "30 min depois"], ["60", "1 h depois"],
+  ["120", "2 h depois"], ["360", "6 h depois"], ["720", "12 h depois"],
+  ["1440", "1 dia depois"], ["2880", "2 dias depois"], ["4320", "3 dias depois"],
+  ["10080", "7 dias depois"],
+];
+
+// Prazo do "EXCLUIR POST" (segundo dropdown).
+const DELETE_PRAZO_OPTIONS: [string, string][] = [
+  ["15", "15 min depois"], ["30", "30 min depois"], ["60", "1 h depois"],
+  ["120", "2 h depois"], ["360", "6 h depois"], ["720", "12 h depois"],
+  ["1440", "1 dia depois"], ["2880", "2 dias depois"], ["4320", "3 dias depois"],
+  ["10080", "7 dias depois"], ["21600", "15 dias depois"], ["43200", "30 dias depois"],
+];
+
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <label className="check" style={{ gap: 10 }}>
@@ -102,7 +176,7 @@ function FormatSeg({ value, onChange }: { value: string; onChange: (v: string) =
     <>
       <label>FORMATO</label>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="feed">📁 Post de Feed Normal</option>
+        <option value="feed">📋 Post de Feed Normal</option>
         <option value="reels">🎬 Post de Reels</option>
         <option value="story">📱 Post de Story</option>
       </select>
@@ -149,6 +223,12 @@ function SinglePost({
   const [commentBusy, setCommentBusy] = useState(false);
   const [mediaKey, setMediaKey] = useState(0);
   const [firstComment, setFirstComment] = useState("");
+  const [commentMode, setCommentMode] = useState<"mesmo" | "variar" | "por-pagina">("mesmo");
+  const [commentVariants, setCommentVariants] = useState<string[]>(["", ""]);
+  const [commentByPage, setCommentByPage] = useState<Record<number, string>>({});
+  const [fcExpanded, setFcExpanded] = useState(false);
+  const [commentDelay, setCommentDelay] = useState(0);
+  const [commentDeleteSel, setCommentDeleteSel] = useState("");
   const [firstCommentImage, setFirstCommentImage] = useState<string[]>([]);
   const [showSecond, setShowSecond] = useState(false);
   const [secondComment, setSecondComment] = useState("");
@@ -156,10 +236,11 @@ function SinglePost({
   const [when, setWhen] = useState(initialDate ? `${initialDate}T09:00` : plusHour());
   const [useGrid, setUseGrid] = useState(false);
   const [gridCount, setGridCount] = useState(1);
-  const [pageInterval, setPageInterval] = useState("0");
+  const [pageInterval, setPageInterval] = useState(DEFAULT_PAGE_INTERVAL_SECONDS);
   const [showOptions, setShowOptions] = useState(true);
   const [expanded, setExpanded] = useState(false);
-  const [delSel, setDelSel] = useState("");
+  const [delMode, setDelMode] = useState<"" | "prazo" | "exata">("");
+  const [delPrazo, setDelPrazo] = useState("1440");
   const [delExact, setDelExact] = useState("");
   const [link, setLink] = useState("");
   const [repubOn, setRepubOn] = useState(false);
@@ -173,6 +254,45 @@ function SinglePost({
   const msgRef = useRef<HTMLTextAreaElement>(null);
   const fcRef = useRef<HTMLTextAreaElement>(null);
   const scRef = useRef<HTMLTextAreaElement>(null);
+  const prefsRef = useRef<AgendarPrefs>({});
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [selectionReady, setSelectionReady] = useState(false);
+
+  // Padrões persistentes: última data/horário, intervalo entre páginas
+  // (padrão 1 minuto) e páginas selecionadas — tudo sobrevive a atualizar
+  // a página. A data vinda do Calendário (?date=) tem prioridade.
+  useEffect(() => {
+    let prefs: AgendarPrefs = {};
+    try { prefs = parseAgendarPrefs(localStorage.getItem(AGENDAR_PREFS_KEY)); } catch { /* ignore */ }
+    prefsRef.current = prefs;
+    if (!initialDate && prefs.when) setWhen(prefs.when);
+    if (prefs.pageIntervalSeconds !== undefined) setPageInterval(prefs.pageIntervalSeconds);
+    setPrefsLoaded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Seleção inicial das páginas assim que a lista chega: preferência salva
+  // ou o padrão combinado, na ordem exata.
+  useEffect(() => {
+    if (!prefsLoaded || selectionReady || !pages.length) return;
+    setSel(resolveInitialSelection(pages, prefsRef.current));
+    setSelectionReady(true);
+  }, [prefsLoaded, selectionReady, pages]);
+
+  // Guardar os padrões a cada mudança (só depois de restaurar, para não
+  // sobrescrever o salvo com os valores iniciais da tela).
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    const prefs: AgendarPrefs = {
+      when,
+      pageIntervalSeconds: pageInterval,
+      selectedPageNames: selectionReady
+        ? namesForSelection(pages, sel)
+        : prefsRef.current.selectedPageNames,
+    };
+    prefsRef.current = prefs;
+    try { localStorage.setItem(AGENDAR_PREFS_KEY, serializeAgendarPrefs(prefs)); } catch { /* ignore */ }
+  }, [prefsLoaded, selectionReady, when, pageInterval, sel, pages]);
 
   // Restaurar "Manter legenda e comentário" salvo.
   useEffect(() => {
@@ -206,10 +326,14 @@ function SinglePost({
   }
 
   function resetAll() {
-    setSel([]); setPostType("feed"); setMessage(""); setMediaUrls([]); setPreviewUrls([]);
-    setFirstComment(""); setFirstCommentImage([]); setShowSecond(false); setSecondComment("");
-    setSecondDelay(60); setWhen(plusHour()); setUseGrid(false); setGridCount(1); setPageInterval("0");
-    setDelSel(""); setDelExact(""); setLink("");
+    // Limpa o conteúdo, mas mantém meus padrões: páginas selecionadas,
+    // data/horário e intervalo entre páginas continuam como estão.
+    setPostType("feed"); setMessage(""); setMediaUrls([]); setPreviewUrls([]);
+    setFirstComment(""); setCommentMode("mesmo"); setCommentVariants(["", ""]); setCommentByPage({});
+    setCommentDelay(0); setCommentDeleteSel("");
+    setFirstCommentImage([]); setShowSecond(false); setSecondComment("");
+    setSecondDelay(60); setUseGrid(false); setGridCount(1);
+    setDelMode(""); setDelPrazo("1440"); setDelExact(""); setLink("");
     setRepubOn(false); setFirstDeleteMin(60); setRepubRows([]);
     setMediaKey((k) => k + 1);
   }
@@ -233,20 +357,29 @@ function SinglePost({
     } else {
       // EXCLUIR POST: o select fica sempre visível nas Opções (igual ao
       // print); "Não apagar automaticamente" = valor vazio = sem exclusão.
-      deleteAfter = buildDeleteAfter(delSel, delExact);
+      if (delMode === "prazo") deleteAfter = { kind: "minutes", minutes: Number(delPrazo) } as any;
+      else if (delMode === "exata" && delExact) deleteAfter = { kind: "at", at: new Date(delExact).toISOString() };
     }
     return {
       pageIds: sel,
       message,
-      link: link || undefined,
+      // Com mídia selecionada o link fica desabilitado (aviso na tela).
+      link: !mediaUrls.length && link ? link : undefined,
       mediaUrls,
       postType,
       publishNow: publishNow || undefined,
-      pageIntervalSeconds: Number(pageInterval) || undefined,
+      pageIntervalSeconds: pageInterval,
       scheduledAt: !publishNow && !useGrid ? (when ? new Date(when).toISOString() : undefined) : undefined,
       useGrid: !publishNow && useGrid ? true : undefined,
       gridCount: !publishNow && useGrid ? gridCount : undefined,
       firstComment: firstComment || undefined,
+      firstCommentMode: commentMode,
+      firstCommentVariants: commentMode === "variar" ? commentVariants : undefined,
+      firstCommentByPage: commentMode === "por-pagina"
+        ? Object.fromEntries(Object.entries(commentByPage).map(([k, v]) => [k, v]))
+        : undefined,
+      firstCommentDelayMinutes: commentDelay || undefined,
+      firstCommentDeleteAfterMinutes: commentDeleteSel ? Number(commentDeleteSel) : undefined,
       firstCommentImage: firstCommentImage[0] || undefined,
       secondComment: showSecond && secondComment ? secondComment : undefined,
       secondCommentDelayMinutes: showSecond && secondComment ? secondDelay : undefined,
@@ -305,20 +438,48 @@ function SinglePost({
   })();
 
   const firstPage = pages.find((p) => p.id === sel[0]);
+  const previewComment = commentMode === "variar"
+    ? (commentVariants.find((v) => v.trim()) || "")
+    : commentMode === "por-pagina"
+      ? (sel[0] !== undefined ? commentByPage[sel[0]] || "" : "")
+      : firstComment;
   const uploading = mediaBusy || commentBusy;
 
   return (
-    <div className="cols2">
+    <div className="cols2 agendar">
       <div>
         {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
-        <div className="card">
-          <label>ONDE VOCÊ QUER PUBLICAR?</label>
+        <div className="card agendar-card">
+          <label className="ag-label">ONDE VOCÊ QUER PUBLICAR?</label>
           <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
           <FormatSeg value={postType} onChange={setPostType} />
-          <label style={{ display: "block", marginTop: 4 }}>COMPARTILHAR LINK (Opcional — apenas Facebook)</label>
-          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Cole o link aqui (ex: https://facebook.com/post/...)" />
 
-          <label>MÍDIA (FOTOS OU VÍDEOS)</label>
+          <label className="ag-label ag-label-icon" style={{ marginTop: 4 }}>
+            <Link2 size={15} aria-hidden /> COMPARTILHAR LINK <span className="ag-label-soft">(Opcional — apenas Facebook)</span>
+          </label>
+          <input
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="Cole o link aqui (ex: https://facebook.com/post/...)"
+            disabled={mediaUrls.length > 0}
+          />
+          {mediaUrls.length > 0 && (
+            <p className="link-warning">⚠️ Link desabilitado enquanto há uma mídia selecionada.</p>
+          )}
+
+          <div className="media-head">
+            <label className="ag-label" style={{ margin: 0 }}>MÍDIA (FOTOS OU VÍDEOS)</label>
+            <span className="media-count">{mediaUrls.length} MÍDIA{mediaUrls.length === 1 ? "" : "S"}</span>
+            {mediaUrls.length > 0 && (
+              <button
+                type="button"
+                className="media-clear"
+                onClick={() => { setMediaUrls([]); setPreviewUrls([]); setMediaKey((k) => k + 1); }}
+              >
+                Remover todas
+              </button>
+            )}
+          </div>
           <MediaUploader
             key={`media-${mediaKey}`}
             value={mediaUrls}
@@ -328,8 +489,10 @@ function SinglePost({
           />
 
           <div className="options-head" style={{ marginTop: 14 }}>
-            <label style={{ margin: 0 }}>LEGENDA DO POST</label>
-            <button type="button" onClick={() => setExpanded((x) => !x)}>{expanded ? "Recolher" : "↗ Expandir (Ver Tudo)"}</button>
+            <label className="ag-label" style={{ margin: 0 }}>LEGENDA DO POST</label>
+            <button type="button" className="expand-link" onClick={() => setExpanded((x) => !x)}>
+              <Expand size={14} aria-hidden /> {expanded ? "Recolher" : "Expandir (Ver Tudo)"}
+            </button>
           </div>
           <textarea
             ref={msgRef}
@@ -341,25 +504,86 @@ function SinglePost({
           />
           <div className="captionbar">
             <EmojiButton textareaRef={msgRef} value={message} onChange={setMessage} label="😊" />
-            <button type="button" className="btn sec small" title="Inserir #" onClick={() => insertInMessage("#")}>#</button>
+            <button type="button" className="btn sec small" title="Inserir #" onClick={() => insertInMessage("#")}><Hash size={15} aria-hidden /></button>
             <button type="button" className="btn sec small" onClick={() => insertInMessage("[Olá|Oi]", true)}>Spintax</button>
             <button type="button" className="btn sec small" onClick={() => insertInMessage("{nome}")}>{"{Nome}"}</button>
             <span className="spacer" />
             <span className="charcount">{message.length} caractere{message.length === 1 ? "" : "s"}</span>
           </div>
 
-          <label style={{ marginTop: 14, display: "block" }}>Primeiro Comentário (Opcional)</label>
-          <textarea
-            ref={fcRef}
-            rows={2}
-            placeholder="Adicione hashtags ou um comentário fixado..."
-            value={firstComment}
-            onChange={(e) => setFirstComment(e.target.value)}
-          />
-          <div style={{ marginBottom: 10 }}>
-            <EmojiButton textareaRef={fcRef} value={firstComment} onChange={setFirstComment} />
+          <div className="options-head" style={{ marginTop: 16 }}>
+            <label className="ag-label" style={{ margin: 0 }}>
+              Primeiro Comentário <span className="ag-label-soft">(Opcional)</span>
+            </label>
+            <span className="row" style={{ gap: 12 }}>
+              <button type="button" className="expand-link" onClick={() => setFcExpanded((x) => !x)}>
+                <Expand size={14} aria-hidden /> {fcExpanded ? "Recolher" : "Expandir"}
+              </button>
+              {commentMode === "mesmo" && (
+                <EmojiButton textareaRef={fcRef} value={firstComment} onChange={setFirstComment} label="😊" />
+              )}
+            </span>
           </div>
-          <label>Anexar imagem ao comentário (Apenas Facebook)</label>
+          <div className="comment-modes" role="tablist" aria-label="Modo do primeiro comentário">
+            <button type="button" role="tab" aria-selected={commentMode === "mesmo"} className={commentMode === "mesmo" ? "active" : ""} onClick={() => setCommentMode("mesmo")}>Mesmo em todas</button>
+            <button type="button" role="tab" aria-selected={commentMode === "variar"} className={commentMode === "variar" ? "active" : ""} onClick={() => setCommentMode("variar")}>Variar</button>
+            <button type="button" role="tab" aria-selected={commentMode === "por-pagina"} className={commentMode === "por-pagina" ? "active" : ""} onClick={() => setCommentMode("por-pagina")}>Um por página</button>
+          </div>
+
+          {commentMode === "mesmo" && (
+            <textarea
+              ref={fcRef}
+              rows={fcExpanded ? 8 : 3}
+              placeholder="Adicione hashtags ou um comentário fixado..."
+              value={firstComment}
+              onChange={(e) => setFirstComment(e.target.value)}
+            />
+          )}
+          {commentMode === "variar" && (
+            <div>
+              <p className="helptext">Cada página recebe uma variação, em rodízio na ordem de seleção (página 1 → variação 1, página 2 → variação 2, e assim por diante).</p>
+              {commentVariants.map((v, i) => (
+                <div key={i}>
+                  <label>Variação {i + 1}</label>
+                  <textarea
+                    rows={fcExpanded ? 6 : 2}
+                    placeholder={`Texto da variação ${i + 1}...`}
+                    value={v}
+                    onChange={(e) => setCommentVariants((vs) => vs.map((x, j) => (j === i ? e.target.value : x)))}
+                  />
+                  {commentVariants.length > 1 && (
+                    <button type="button" className="btn sec small" style={{ marginBottom: 10 }} onClick={() => setCommentVariants((vs) => vs.filter((_, j) => j !== i))}>
+                      Tirar variação {i + 1}
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button type="button" className="btn sec small" onClick={() => setCommentVariants((vs) => [...vs, ""])}>
+                + Adicionar variação
+              </button>
+            </div>
+          )}
+          {commentMode === "por-pagina" && (
+            <div>
+              {sel.length === 0 && <p className="helptext">Selecione as páginas acima para escrever um comentário para cada uma.</p>}
+              {sel.map((pageId, i) => {
+                const page = pages.find((p) => p.id === pageId);
+                return (
+                  <div key={pageId}>
+                    <label>{i + 1}. {page?.name || `Página ${pageId}`}</label>
+                    <textarea
+                      rows={fcExpanded ? 6 : 2}
+                      placeholder={`Comentário para ${page?.name || "esta página"}...`}
+                      value={commentByPage[pageId] || ""}
+                      onChange={(e) => setCommentByPage((m) => ({ ...m, [pageId]: e.target.value }))}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <label className="ag-label" style={{ marginTop: 12, display: "block" }}>Anexar imagem ao comentário (Apenas Facebook)</label>
           <MediaUploader
             key={`fcimg-${mediaKey}`}
             value={firstCommentImage}
@@ -369,8 +593,24 @@ function SinglePost({
             onBusyChange={setCommentBusy}
           />
 
+          <div className="comment-delete-strip">
+            <span className="comment-delete-label"><Trash2 size={16} aria-hidden /> Deletar às:</span>
+            <select value={commentDeleteSel} onChange={(e) => setCommentDeleteSel(e.target.value)} aria-label="Deletar o primeiro comentário">
+              {COMMENT_DELETE_OPTIONS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}
+            </select>
+          </div>
+
+          <div className="comment-delay-box">
+            <span className="comment-delay-label"><Clock3 size={16} aria-hidden /> Atrasar comentário:</span>
+            <input
+              type="number" min={0} max={10080} value={commentDelay} aria-label="Atrasar comentário em minutos"
+              onChange={(e) => setCommentDelay(Math.min(10080, Math.max(0, Number(e.target.value) || 0)))}
+            />
+            <span className="comment-delay-unit">min após o post</span>
+          </div>
+
           {!showSecond ? (
-            <button type="button" className="btn sec small" style={{ marginTop: 12 }} onClick={() => setShowSecond(true)}>
+            <button type="button" className="second-comment-btn" onClick={() => setShowSecond(true)}>
               + Adicionar 2º comentário (em outro horário)
             </button>
           ) : (
@@ -398,43 +638,65 @@ function SinglePost({
           )}
         </div>
 
-        <div className="card">
+        <div className="card agendar-card options-card">
           <div className="options-head">
-            <h2 style={{ margin: 0 }}>Opções do post</h2>
-            <button type="button" onClick={() => setShowOptions((o) => !o)}>{showOptions ? "Esconder" : "Mostrar"}</button>
+            <h2 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
+              <Settings2 size={20} aria-hidden /> Opções do post
+            </h2>
+            <button type="button" className="expand-link" onClick={() => setShowOptions((o) => !o)}>
+              <PanelRightClose size={15} aria-hidden /> {showOptions ? "Esconder" : "Mostrar"}
+            </button>
           </div>
           {showOptions && (
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: 14 }}>
           <Toggle checked={useGrid} onChange={setUseGrid} label="Usar Grade de Horários" />
-          <label style={{ display: "block", marginTop: 10 }}>AGENDAR POST</label>
+          <label className="ag-label" style={{ display: "block", marginTop: 14 }}>
+            <CalendarClock size={14} aria-hidden style={{ verticalAlign: -2 }} /> AGENDAR POST
+          </label>
           {useGrid ? (
             <>
               <label>Quantidade de posts na grade</label>
               <input type="number" min={1} max={30} value={gridCount} onChange={(e) => setGridCount(Math.min(30, Math.max(1, Number(e.target.value) || 1)))} />
             </>
           ) : (
-            <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            <input className="schedule-input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
           )}
-
-          <label style={{ display: "block", marginTop: 10 }}>Intervalo entre páginas</label>
-          <select value={pageInterval} onChange={(e) => setPageInterval(e.target.value)}>
-            {PAGE_INTERVAL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <p className="helptext">Com várias páginas, a 1ª sai no horário escolhido e as demais são escalonadas por este intervalo, na ordem de seleção. No "Publicar Agora", a 1ª sai na hora e as demais ficam agendadas pelo intervalo.</p>
 
           <Toggle checked={keep} onChange={toggleKeep} label="Manter legenda e comentário" />
           <p className="helptext">Ligado: a legenda e o 1º comentário continuam preenchidos após publicar/agendar (só o F5 zera).</p>
 
-          <label style={{ display: "block", marginTop: 10 }}>EXCLUIR POST</label>
-          <select value={delSel} onChange={(e) => setDelSel(e.target.value)}>{DELETE_DAY_SELECT}</select>
-          {delSel === "exata" && <input type="datetime-local" value={delExact} onChange={(e) => setDelExact(e.target.value)} />}
+          <label className="ag-label" style={{ display: "block", marginTop: 12 }}>INTERVALO ENTRE PÁGINAS</label>
+          <IntervalChips value={pageInterval} onChange={setPageInterval} />
+          <p className="helptext">Com várias páginas, a 1ª sai no horário escolhido e as demais são escalonadas por este intervalo, na ordem de seleção. No &quot;Publicar Agora&quot;, a 1ª sai na hora e as demais ficam agendadas pelo intervalo.</p>
 
-          <div style={{ marginTop: 14 }}>
-            <span className="badge novo">NOVO</span>
-            <div style={{ marginTop: 6 }}>
-              <Toggle checked={repubOn} onChange={setRepubOn} label="PUBLICAR DE NOVO" />
+          <label className="ag-label" style={{ display: "block", marginTop: 12 }}>EXCLUIR POST</label>
+          <div className="delete-post-row">
+            <select value={delMode} onChange={(e) => setDelMode(e.target.value as "" | "prazo" | "exata")} aria-label="Excluir post">
+              <option value="">Não apagar automaticamente</option>
+              <option value="prazo">Apagar após um prazo</option>
+              <option value="exata">Definir data e hora exata</option>
+            </select>
+            <select
+              value={delPrazo}
+              onChange={(e) => setDelPrazo(e.target.value)}
+              disabled={delMode !== "prazo"}
+              aria-label="Prazo para excluir o post"
+            >
+              {DELETE_PRAZO_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
+          {delMode === "exata" && <input type="datetime-local" value={delExact} onChange={(e) => setDelExact(e.target.value)} />}
+
+          <div className="republish-card">
+            <span className="badge novo republish-badge">NOVO</span>
+            <div className="options-head">
+              <span className="republish-title"><Repeat2 size={17} aria-hidden /> PUBLICAR DE NOVO</span>
+              <span className="switch">
+                <input type="checkbox" checked={repubOn} onChange={(e) => setRepubOn(e.target.checked)} aria-label="Publicar de novo" />
+                <span className="track" />
+              </span>
             </div>
-            <p className="helptext">O mesmo post sai de novo nas mesmas páginas.</p>
+            <p className="helptext" style={{ margin: "6px 0 0" }}>O mesmo post sai de novo nas mesmas páginas.</p>
           </div>
           {repubOn && (
             <div>
@@ -485,9 +747,10 @@ function SinglePost({
           )}
         </div>
 
-        <div className="row">
-          <button type="button" className="btn sec" onClick={resetAll}>Limpar tudo</button>
-          <span style={{ flex: 1 }} />
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button type="button" className="btn sec small" onClick={resetAll}>Limpar tudo</button>
+        </div>
+        <div className="ag-actions">
           <button type="button" className="btn green" disabled={busy || uploading || !sel.length} onClick={() => submit(true)}>
             {busy ? (busyMode === "now" ? "Publicando…" : "Aguarde…") : "⚡ Publicar Agora"}
           </button>
@@ -535,10 +798,10 @@ function SinglePost({
           </>
         )}
         {link && <p className="mono" style={{ marginTop: 10 }}>🔗 {link}</p>}
-        {firstComment && (
+        {previewComment && (
           <div style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
             <label>1º COMENTÁRIO</label>
-            <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{firstComment}</p>
+            <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{previewComment}</p>
           </div>
         )}
         </>
@@ -577,7 +840,7 @@ function BatchTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
   }
 
   return (
-    <div className="card">
+    <div className="card agendar-card">
       {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
       <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
       <FormatSeg value={postType} onChange={setPostType} />
@@ -637,7 +900,7 @@ function CsvTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; acco
   function plusHourIso() { return new Date(Date.now() + 3600000).toISOString(); }
 
   return (
-    <div className="card">
+    <div className="card agendar-card">
       {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
       <h2>Importar posts via CSV</h2>
       <p className="helptext">
@@ -695,19 +958,11 @@ const newShareLink = (): ShareLink => ({
   repubOn: false, repubInterval: 1440, repubTimes: 2,
 });
 
-const SHARE_INTERVALS: [string, string][] = [
-  ["0", "Na hora exata (todas juntas)"],
-  ["10", "10 segundos"], ["20", "20 segundos"], ["30", "30 segundos"], ["45", "45 segundos"],
-  ["60", "1 minuto"], ["120", "2 minutos"], ["180", "3 minutos"], ["300", "5 minutos"],
-  ["600", "10 minutos"], ["900", "15 minutos"], ["1200", "20 minutos"], ["1800", "30 minutos"],
-  ["3600", "1 hora"], ["custom", "Personalizado"],
-];
-
 function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; accounts: any[] }) {
   const [sel, setSel] = useState<number[]>([]);
-  const [intervalSel, setIntervalSel] = useState("0");
-  const [customMin, setCustomMin] = useState(0);
-  const [customSec, setCustomSec] = useState(30);
+  const [intervalSel, setIntervalSel] = useState("custom");
+  const [customMin, setCustomMin] = useState(1);
+  const [customSec, setCustomSec] = useState(0);
   const [links, setLinks] = useState<ShareLink[]>([newShareLink()]);
   const [msg, setMsg] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -752,22 +1007,14 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
     <div>
       {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
       <p className="sub">Apenas Facebook</p>
-      <div className="card">
+      <div className="card agendar-card">
         <h2>Configurações Globais</h2>
         <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
-        <label>Intervalo entre páginas</label>
-        <select value={intervalSel} onChange={(e) => setIntervalSel(e.target.value)}>
-          {SHARE_INTERVALS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        {intervalSel === "custom" && (
-          <div className="row">
-            <div className="col"><label>Min</label><input type="number" min={0} value={customMin} onChange={(e) => setCustomMin(Math.max(0, Number(e.target.value) || 0))} /></div>
-            <div className="col"><label>Seg</label><input type="number" min={0} max={59} value={customSec} onChange={(e) => setCustomSec(Math.min(59, Math.max(0, Number(e.target.value) || 0)))} /></div>
-          </div>
-        )}
+        <label className="ag-label" style={{ display: "block" }}>INTERVALO ENTRE PÁGINAS</label>
+        <IntervalChips value={shareIntervalSeconds} onChange={(sec) => { setIntervalSel("custom"); setCustomMin(Math.floor(sec / 60)); setCustomSec(sec % 60); }} />
       </div>
       {links.map((l, i) => (
-        <div key={i} className="card">
+        <div key={i} className="card agendar-card">
           <div className="row" style={{ justifyContent: "space-between" }}>
             <h2 style={{ margin: 0 }}>Link #{i + 1}</h2>
             {links.length > 1 && <button type="button" className="btn danger small" onClick={() => setLinks((ls) => ls.filter((_, j) => j !== i))}>Remover link</button>}
@@ -860,7 +1107,7 @@ function AgendarInner() {
   }
 
   return (
-    <div>
+    <div className="agendar-page">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h1>Agendar Post</h1>
         <div className="row">
@@ -871,8 +1118,8 @@ function AgendarInner() {
       <div className="tabs">
         <button type="button" className={`tab${tab === "unico" ? " active" : ""}`} onClick={() => setTab("unico")}>Post Único</button>
         <button type="button" className={`tab${tab === "lote" ? " active" : ""}`} onClick={() => setTab("lote")}>Em Lote</button>
-        <button type="button" className={`tab${tab === "csv" ? " active" : ""}`} onClick={() => setTab("csv")}>Via CSV</button>
-        <button type="button" className={`tab${tab === "compartilhar" ? " active" : ""}`} onClick={() => setTab("compartilhar")}>Compartilhar</button>
+        <button type="button" className={`tab${tab === "csv" ? " active" : ""}`} onClick={() => setTab("csv")}><BarChart3 size={16} aria-hidden /> Via CSV</button>
+        <button type="button" className={`tab${tab === "compartilhar" ? " active" : ""}`} onClick={() => setTab("compartilhar")}><Link2 size={16} aria-hidden /> Compartilhar</button>
       </div>
 
       {tab === "unico" && <SinglePost pages={pages} groups={groups} accounts={accounts} applyTpl={applyTpl} onStateChange={onSingleState} initialDate={initialDate} />}

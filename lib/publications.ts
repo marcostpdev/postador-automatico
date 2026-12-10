@@ -1,6 +1,7 @@
 import { and, asc, eq, lte } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { getSetting, setSetting } from "./settings";
+import { ensurePostCommentColumns } from "./ensure-schema";
 
 // Pausa global das publicações: com a pausa LIGADA, o robô NÃO publica
 // posts novos (nem vencidos) e o "Publicar Agora" também segura — os posts
@@ -34,6 +35,7 @@ export function planReschedule<T extends { scheduledAt: Date }>(
 // começarem a partir de agora, mantendo intervalos e ordem. Devolve
 // quantos posts foram movidos.
 export async function rescheduleOverduePosts(now: Date = new Date()): Promise<number> {
+  await ensurePostCommentColumns();
   const db = getDb();
   const overdue = await db
     .select()
@@ -51,6 +53,7 @@ export async function rescheduleOverduePosts(now: Date = new Date()): Promise<nu
 }
 
 export async function countOverduePosts(now: Date = new Date()): Promise<number> {
+  await ensurePostCommentColumns();
   const db = getDb();
   const rows = await db
     .select({ id: schema.posts.id })
