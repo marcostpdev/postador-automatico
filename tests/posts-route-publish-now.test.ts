@@ -137,4 +137,22 @@ describe("POST /api/posts — Publicar Agora de verdade", () => {
     expect(times[2] - times[0]).toBeGreaterThanOrEqual(360_000);
     expect(times[2] - times[0]).toBeLessThan(361_000);
   });
+
+  it("ordem dos cliques manda no escalonamento: pageIds fora de ordem numérica são respeitados como vieram", async () => {
+    // O seletor manda os ids na ordem em que o usuário clicou (nº 1 = 9,
+    // nº 2 = 7, nº 3 = 8). A rota NÃO pode ordenar por id/nome: o post da
+    // página 9 sai no horário-base, o da 7 um intervalo depois, o da 8 dois.
+    const when = new Date(Date.now() + 3600000);
+    const res = await POST(req({
+      pageIds: [9, 7, 8], message: "Oi!",
+      scheduledAt: when.toISOString(), pageIntervalSeconds: 300,
+    }));
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(h.state.inserted.map((v) => v.pageId)).toEqual([9, 7, 8]);
+    const times = h.state.inserted.map((v) => new Date(v.scheduledAt).getTime());
+    expect(times[0]).toBe(when.getTime());
+    expect(times[1] - times[0]).toBe(300_000);
+    expect(times[2] - times[0]).toBe(600_000);
+  });
 });

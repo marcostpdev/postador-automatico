@@ -123,7 +123,8 @@ export type PublishNowResult = {
 };
 
 // Publicação imediata dos posts recém-criados pelo botão "Publicar Agora":
-// publica na mesma requisição, na ordem do horário, reutilizando exatamente
+// publica na mesma requisição, NA ORDEM DOS IDS recebidos (a ordem de
+// seleção das páginas: nº 1 primeiro), reutilizando exatamente
 // a lógica do robô (publishOnePost). Para não estourar o tempo da função,
 // respeita um orçamento (budgetMs): esgotado o orçamento, para de começar
 // posts novos e o restante fica para o robô (cron de 1 min / "Rodar robô
@@ -142,11 +143,24 @@ export async function publishPostsNow(
   const deadline = nowMs() + budgetMs;
   const db = getDb();
 
-  const rows = await db
+  const found = await db
     .select()
     .from(schema.posts)
     .where(and(inArray(schema.posts.id, ids), eq(schema.posts.status, "agendado")))
-    .orderBy(asc(schema.posts.scheduledAt));
+    .orderBy(asc(schema.posts.scheduledAt), asc(schema.posts.id));
+
+  // ORDEM DE POSTAGEM (igual ao SocialSuite): quem manda é a ordem dos
+  // ids recebidos — ela nasce da ordem dos cliques no seletor de páginas
+  // (nº 1 posta primeiro, nº 2 em seguida...) e a criação grava os posts
+  // nessa mesma ordem. Ordenar só pelo horário perderia a ordem quando
+  // vários posts têm o mesmo scheduledAt (Publicar Agora sem intervalo,
+  // horários explícitos iguais, rota mobile), porque o banco não garante
+  // ordem entre horários empatados. Então reordenamos em memória pela
+  // posição de cada id no array recebido.
+  const position = new Map(ids.map((id, i) => [id, i]));
+  const rows = [...found].sort(
+    (a, b) => (position.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+  );
 
   const acc: RobotResult = { published: 0, failed: 0, comments: 0, secondComments: 0, repeats: 0, deleted: 0, details: out.details };
   let started = 0;
@@ -169,11 +183,14 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
   // Tudo que está vencido entra, um post por página por vez (sem trava de
   // lote), do mais antigo para o mais novo — com o limite da rodada, o que
   // não couber sai na próxima execução (o cron roda a cada 1 min).
+  // Desempate pelo id (ordem de criação): posts do mesmo lote com o MESMO
+  // horário (ex.: todas as páginas na hora exata) saem na ordem de seleção
+  // das páginas — o nº 1 primeiro — em vez de uma ordem qualquer do banco.
   const due = await db
     .select()
     .from(schema.posts)
     .where(and(eq(schema.posts.status, "agendado"), lte(schema.posts.scheduledAt, now)))
-    .orderBy(asc(schema.posts.scheduledAt))
+    .orderBy(asc(schema.posts.scheduledAt), asc(schema.posts.id))
     .limit(20);
 
   for (const post of due) {

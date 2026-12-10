@@ -133,6 +133,25 @@ describe("publishPostsNow (Publicar Agora)", () => {
     expect(h.state.updates.some((u) => u.status === "falha")).toBe(true);
   });
 
+  it("ordem de postagem: publica na ordem dos ids pedidos, mesmo se o banco devolver as linhas embaralhadas", async () => {
+    // Mesmo horário para todos (empate no scheduledAt) e o banco devolvendo
+    // fora de ordem — quem manda é a ordem dos ids (= ordem dos cliques no
+    // seletor: nº 1 primeiro). Sem a reordenação, sairia 3, 1, 2.
+    const sameTime = new Date();
+    h.state.posts = [
+      makePost({ id: 3, scheduledAt: sameTime }),
+      makePost({ id: 1, scheduledAt: sameTime }),
+      makePost({ id: 2, scheduledAt: sameTime }),
+    ];
+    const meta = new MetaClient(okFetch() as any, "https://graph.facebook.com/v21.0");
+    const r = await publishPostsNow([1, 2, 3], { meta });
+    expect(r.published).toBe(3);
+    const publishedOrder = r.details
+      .filter((d) => d.includes("publicado na página"))
+      .map((d) => Number(d.match(/Post (\d+)/)?.[1]));
+    expect(publishedOrder).toEqual([1, 2, 3]);
+  });
+
   it("orçamento de tempo esgotado: o restante fica pendente para o robô", async () => {
     h.state.posts = [makePost({ id: 1 }), makePost({ id: 2 }), makePost({ id: 3 })];
     let clock = 0;
