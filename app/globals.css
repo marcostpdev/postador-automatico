@@ -7,10 +7,13 @@
   --ok:#16a34a; --erro:#dc2626; --aviso:#d97706;
   --sidebar:#4f39f6; --sidebar2:#452ee0;
 }
-/* Tema escuro simples do conteúdo (o menu continua roxo, como no SocialSuite). */
+/* Tema escuro: conteúdo escuro E menu lateral escuro (roxo bem escuro,
+   quase preto, na família do roxo vivo do tema claro), como no SocialSuite.
+   A pílula do item ativo continua roxa (#7261f8) para manter o destaque. */
 [data-theme="dark"]{
   --bg:#14121f; --bg2:#1d1930; --card:#1f1b31; --card2:#292442;
   --border:#38335a; --text:#f2f0fc; --muted:#a7a2c6;
+  --sidebar:#1b1633; --sidebar2:#14101f;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -191,6 +194,11 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04
 .chatlist{display:flex;flex-direction:column}
 .chatitem{display:flex;gap:10px;align-items:flex-start;padding:10px;border-bottom:1px solid var(--border);border-radius:10px}
 .chatmsg{background:#fafafc;border:1px solid var(--border);border-radius:12px;padding:10px 12px;max-width:85%}
+
+/* ===== Tema escuro: menu lateral escuro, com separação suave do conteúdo ===== */
+[data-theme="dark"] .sidebar{border-right:1px solid rgba(255,255,255,.07);box-shadow:2px 0 14px rgba(0,0,0,.35)}
+[data-theme="dark"] .sidebar-user{border-top-color:rgba(255,255,255,.12)}
+[data-theme="dark"] .navgroup-title{color:rgba(255,255,255,.6)}
 
 /* ===== Tema escuro: superfícies claras fixas viram o cartão escuro ===== */
 [data-theme="dark"] .chart,[data-theme="dark"] .timeline,[data-theme="dark"] .funnel-step,
