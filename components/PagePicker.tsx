@@ -90,7 +90,7 @@ export default function PagePicker({
             </div>
 
             <div className="pp-search">
-              <Search size={16} className="pp-search-icon" aria-hidden />
+              <Search size={16} color="#a78bfa" className="pp-search-icon" aria-hidden />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
@@ -114,7 +114,7 @@ export default function PagePicker({
               {filteredGroups.length > 0 && (
                 <div className="pp-groups">
                   <div className="pp-groups-label">
-                    <Users size={14} aria-hidden /> CONJUNTOS
+                    <Users size={14} color="#38bdf8" aria-hidden /> CONJUNTOS
                   </div>
                   <div className="pp-chips">
                     {filteredGroups.map((g) => {

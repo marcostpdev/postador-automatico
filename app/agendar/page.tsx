@@ -13,9 +13,71 @@ import {
   type AgendarPrefs,
 } from "@/lib/agendar-prefs";
 import {
-  BarChart3, CalendarDays, Clapperboard, ClipboardList, Clock3, Expand, Hash,
-  Link2, PanelRightClose, Repeat2, Settings2, Smartphone, Smile, Timer, Trash2, Zap,
+  Clock3, Expand, Hash, Link2, PanelRightClose, Repeat2, Settings2, Timer, Trash2, Zap,
 } from "lucide-react";
+
+// Ícones coloridos (mesmos tamanhos de antes, só a cor muda).
+function ChartColorIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <rect x="4" y="12" width="4" height="8" rx="1" fill="#22c55e" />
+      <rect x="10" y="7" width="4" height="13" rx="1" fill="#ef4444" />
+      <rect x="16" y="3" width="4" height="17" rx="1" fill="#3b82f6" />
+      <path d="M3 21h18" stroke="#94a3b8" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+function ClipboardColorIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <rect x="5" y="4" width="14" height="17" rx="2" fill="#f59e0b" />
+      <rect x="7.5" y="6.5" width="9" height="12" rx="1" fill="#ffffff" />
+      <rect x="9" y="2.5" width="6" height="4" rx="1.2" fill="#b45309" />
+      <path d="M9.5 11h5M9.5 14h5" stroke="#38bdf8" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+function ClapperColorIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <rect x="3" y="10" width="18" height="10" rx="2" fill="#7c3aed" />
+      <path d="M3.5 9.5 5 4.8a1.6 1.6 0 0 1 2-1.1l14.6 3.4a1.6 1.6 0 0 1 1.1 2L22 9.5Z" fill="#ec4899" />
+      <path d="m8 4.6 1.8 4M13 5.8l1.8 3.7M18 7l1.6 2.5" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="m10.5 12.8 5 2.2-5 2.2Z" fill="#ffffff" />
+    </svg>
+  );
+}
+function PhoneColorIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <rect x="7" y="2.5" width="10" height="19" rx="2.2" fill="#0ea5e9" />
+      <rect x="9" y="5.5" width="6" height="11" rx="0.8" fill="#e0f2fe" />
+      <circle cx="12" cy="19" r="1" fill="#ffffff" />
+    </svg>
+  );
+}
+function CalendarColorIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <rect x="3" y="5" width="18" height="16" rx="2.5" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.2" />
+      <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V11H3Z" fill="#ef4444" />
+      <path d="M8 3v4M16 3v4" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="8" cy="15" r="1.3" fill="#3b82f6" />
+      <circle cx="12" cy="15" r="1.3" fill="#22c55e" />
+      <circle cx="16" cy="15" r="1.3" fill="#f59e0b" />
+    </svg>
+  );
+}
+function SmileColorIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="9.5" fill="#facc15" stroke="#eab308" strokeWidth="1.4" />
+      <circle cx="8.8" cy="10" r="1.3" fill="#713f12" />
+      <circle cx="15.2" cy="10" r="1.3" fill="#713f12" />
+      <path d="M7.8 14.2a5.4 5.4 0 0 0 8.4 0" fill="none" stroke="#713f12" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 // ---------- helpers ----------
 function toLocalInput(d: Date): string {
@@ -172,12 +234,12 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 function FormatSeg({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   // FORMATO é um select, com o Feed como
   // "Post de Feed Normal" e Reels/Story como equivalentes no mesmo select.
-  const FormatIcon = value === "reels" ? Clapperboard : value === "story" ? Smartphone : ClipboardList;
+  const FormatIcon = value === "reels" ? ClapperColorIcon : value === "story" ? PhoneColorIcon : ClipboardColorIcon;
   return (
     <>
       <label className="ag-label">FORMATO</label>
       <div className="ag-field-icon">
-        <FormatIcon size={15} aria-hidden />
+        <FormatIcon size={15} />
         <select value={value} onChange={(e) => onChange(e.target.value)}>
           <option value="feed">Post de Feed Normal</option>
           <option value="reels">Post de Reels</option>
@@ -459,7 +521,7 @@ function SinglePost({
           <FormatSeg value={postType} onChange={setPostType} />
 
           <label className="ag-label ag-link-label">
-            <Link2 size={13} aria-hidden />
+            <Link2 size={13} color="#38bdf8" aria-hidden />
             <span>COMPARTILHAR LINK</span>
             <span className="ag-label-soft">(Opcional — apenas Facebook)</span>
           </label>
@@ -497,7 +559,7 @@ function SinglePost({
           <div className="options-head" style={{ marginTop: 14 }}>
             <label className="ag-label" style={{ margin: 0 }}>LEGENDA DO POST</label>
             <button type="button" className="expand-link" onClick={() => setExpanded((x) => !x)}>
-              <Expand size={13} aria-hidden /> {expanded ? "Recolher" : "Expandir (Ver Tudo)"}
+              <Expand size={13} color="#8b7bff" aria-hidden /> {expanded ? "Recolher" : "Expandir (Ver Tudo)"}
             </button>
           </div>
           <textarea
@@ -509,8 +571,8 @@ function SinglePost({
             onChange={(e) => setMessage(e.target.value)}
           />
           <div className="captionbar">
-            <EmojiButton textareaRef={msgRef} value={message} onChange={setMessage} label={<Smile size={20} aria-hidden />} className="caption-icon-btn" />
-            <button type="button" className="caption-icon-btn" title="Inserir #" aria-label="Inserir #" onClick={() => insertInMessage("#")}><Hash size={20} aria-hidden /></button>
+            <EmojiButton textareaRef={msgRef} value={message} onChange={setMessage} label={<SmileColorIcon size={20} />} className="caption-icon-btn" />
+            <button type="button" className="caption-icon-btn" title="Inserir #" aria-label="Inserir #" onClick={() => insertInMessage("#")}><Hash size={20} color="#f472b6" aria-hidden /></button>
             {expanded && (
               <>
                 <button type="button" className="caption-text-btn" onClick={() => insertInMessage("[Olá|Oi]", true)}>Spintax</button>
@@ -527,10 +589,10 @@ function SinglePost({
             </label>
             <span className="comment-head-actions">
               <button type="button" className="expand-link" onClick={() => setFcExpanded((x) => !x)}>
-                <Expand size={13} aria-hidden /> {fcExpanded ? "Recolher" : "Expandir"}
+                <Expand size={13} color="#8b7bff" aria-hidden /> {fcExpanded ? "Recolher" : "Expandir"}
               </button>
               {commentMode === "mesmo" && (
-                <EmojiButton textareaRef={fcRef} value={firstComment} onChange={setFirstComment} label={<Smile size={20} aria-hidden />} className="caption-icon-btn" />
+                <EmojiButton textareaRef={fcRef} value={firstComment} onChange={setFirstComment} label={<SmileColorIcon size={20} />} className="caption-icon-btn" />
               )}
             </span>
           </div>
@@ -618,14 +680,14 @@ function SinglePost({
           )}
 
           <div className="comment-delete-strip">
-            <span className="comment-delete-label"><Trash2 size={15} aria-hidden /> Deletar às:</span>
+            <span className="comment-delete-label"><Trash2 size={15} color="#f59e0b" aria-hidden /> Deletar às:</span>
             <select value={commentDeleteSel} onChange={(e) => setCommentDeleteSel(e.target.value)} aria-label="Deletar o primeiro comentário">
               {COMMENT_DELETE_OPTIONS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}
             </select>
           </div>
 
           <div className="comment-delay-box">
-            <span className="comment-delay-label"><Clock3 size={15} aria-hidden /> Atrasar comentário:</span>
+            <span className="comment-delay-label"><Clock3 size={15} color="#a78bfa" aria-hidden /> Atrasar comentário:</span>
             <input
               type="number" min={0} max={10080} value={commentDelay} aria-label="Atrasar comentário em minutos"
               onChange={(e) => setCommentDelay(Math.min(10080, Math.max(0, Number(e.target.value) || 0)))}
@@ -665,17 +727,17 @@ function SinglePost({
         <div className="card agendar-card options-card">
           <div className="options-head">
             <h2 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-              <Settings2 size={18} aria-hidden /> Opções do post
+              <Settings2 size={18} color="#a78bfa" aria-hidden /> Opções do post
             </h2>
             <button type="button" className="expand-link" onClick={() => setShowOptions((o) => !o)}>
-              <PanelRightClose size={13} aria-hidden /> {showOptions ? "Esconder" : "Mostrar"}
+              <PanelRightClose size={13} color="#8b7bff" aria-hidden /> {showOptions ? "Esconder" : "Mostrar"}
             </button>
           </div>
           {showOptions && (
           <div style={{ marginTop: 14 }}>
           <Toggle checked={useGrid} onChange={setUseGrid} label="Usar Grade de Horários" />
           <label className="ag-label ag-label-icon" style={{ marginTop: 14 }}>
-            <CalendarDays size={14} aria-hidden /> AGENDAR POST
+            <CalendarColorIcon size={14} /> AGENDAR POST
           </label>
           {useGrid ? (
             <>
@@ -684,7 +746,7 @@ function SinglePost({
             </>
           ) : (
             <div className="ag-field-icon">
-              <Clock3 size={15} aria-hidden />
+              <Clock3 size={15} color="#38bdf8" aria-hidden />
               <input className="schedule-input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
             </div>
           )}
@@ -692,11 +754,11 @@ function SinglePost({
           <Toggle checked={keep} onChange={toggleKeep} label="Manter legenda e comentário" />
           <p className="helptext">Ligado: a legenda e o 1º comentário continuam preenchidos após publicar/agendar (só o F5 zera).</p>
 
-          <label className="ag-label ag-label-icon" style={{ marginTop: 12 }}><Timer size={14} aria-hidden /> INTERVALO ENTRE PÁGINAS</label>
+          <label className="ag-label ag-label-icon" style={{ marginTop: 12 }}><Timer size={14} color="#2dd4bf" aria-hidden /> INTERVALO ENTRE PÁGINAS</label>
           <IntervalChips value={pageInterval} onChange={setPageInterval} />
           <p className="helptext">Com várias páginas, a 1ª sai no horário escolhido e as demais são escalonadas por este intervalo, na ordem de seleção. No &quot;Publicar Agora&quot;, a 1ª sai na hora e as demais ficam agendadas pelo intervalo.</p>
 
-          <label className="ag-label ag-label-icon" style={{ marginTop: 12 }}><Trash2 size={14} aria-hidden /> EXCLUIR POST</label>
+          <label className="ag-label ag-label-icon" style={{ marginTop: 12 }}><Trash2 size={14} color="#fb7185" aria-hidden /> EXCLUIR POST</label>
           <div className="delete-post-row">
             <select value={delMode} onChange={(e) => setDelMode(e.target.value as "" | "prazo" | "exata")} aria-label="Excluir post">
               <option value="">Não apagar automaticamente</option>
@@ -718,7 +780,7 @@ function SinglePost({
           <div className="republish-card">
             <span className="badge novo republish-badge">NOVO</span>
             <div className="options-head">
-              <span className="republish-title"><Repeat2 size={16} aria-hidden /> PUBLICAR DE NOVO</span>
+              <span className="republish-title"><Repeat2 size={16} color="#e879f9" aria-hidden /> PUBLICAR DE NOVO</span>
               <span className="switch">
                 <input type="checkbox" checked={repubOn} onChange={(e) => setRepubOn(e.target.checked)} aria-label="Publicar de novo" />
                 <span className="track" />
@@ -780,7 +842,7 @@ function SinglePost({
         </div>
         <div className="ag-actions">
           <button type="button" className="btn green ag-zap-btn" disabled={busy || uploading || !sel.length} onClick={() => submit(true)}>
-            {busy ? (busyMode === "now" ? "Publicando…" : "Aguarde…") : <><Zap size={15} aria-hidden fill="currentColor" /> Publicar Agora</>}
+            {busy ? (busyMode === "now" ? "Publicando…" : "Aguarde…") : <><Zap size={15} color="#facc15" fill="#fde047" aria-hidden /> Publicar Agora</>}
           </button>
           <button
             type="button" className="btn"
@@ -1038,7 +1100,7 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
       <div className="card agendar-card">
         <h2>Configurações Globais</h2>
         <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
-        <label className="ag-label ag-label-icon"><Timer size={14} aria-hidden /> INTERVALO ENTRE PÁGINAS</label>
+        <label className="ag-label ag-label-icon"><Timer size={14} color="#2dd4bf" aria-hidden /> INTERVALO ENTRE PÁGINAS</label>
         <IntervalChips value={shareIntervalSeconds} onChange={(sec) => { setIntervalSel("custom"); setCustomMin(Math.floor(sec / 60)); setCustomSec(sec % 60); }} />
       </div>
       {links.map((l, i) => (
@@ -1076,7 +1138,7 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
       <div className="row">
         <button type="button" className="btn sec" onClick={() => setLinks((ls) => [...ls, newShareLink()])}>+ Adicionar Link</button>
         <button type="button" className="btn green ag-zap-btn" disabled={busy || !sel.length || !valid.length} onClick={() => submit(true)}>
-          {busy ? (busyMode === "now" ? "Publicando…" : "Aguarde…") : <><Zap size={15} aria-hidden fill="currentColor" /> Publicar Agora</>}
+          {busy ? (busyMode === "now" ? "Publicando…" : "Aguarde…") : <><Zap size={15} color="#facc15" fill="#fde047" aria-hidden /> Publicar Agora</>}
         </button>
         <button type="button" className="btn" disabled={busy || !sel.length || !valid.length} onClick={() => submit(false)}>
           {busy && busyMode === "schedule" ? "Agendando…" : `Agendar Todos (${valid.length})`}
@@ -1146,8 +1208,8 @@ function AgendarInner() {
       <div className="tabs">
         <button type="button" className={`tab${tab === "unico" ? " active" : ""}`} onClick={() => setTab("unico")}><span>Post<br />Único</span></button>
         <button type="button" className={`tab${tab === "lote" ? " active" : ""}`} onClick={() => setTab("lote")}><span>Em Lote</span></button>
-        <button type="button" className={`tab${tab === "csv" ? " active" : ""}`} onClick={() => setTab("csv")}><BarChart3 size={14} aria-hidden /><span>Via<br />CSV</span></button>
-        <button type="button" className={`tab${tab === "compartilhar" ? " active" : ""}`} onClick={() => setTab("compartilhar")}><Link2 size={14} aria-hidden /><span>Compartilhar</span></button>
+        <button type="button" className={`tab${tab === "csv" ? " active" : ""}`} onClick={() => setTab("csv")}><ChartColorIcon size={14} /><span>Via<br />CSV</span></button>
+        <button type="button" className={`tab${tab === "compartilhar" ? " active" : ""}`} onClick={() => setTab("compartilhar")}><Link2 size={14} color="#a78bfa" aria-hidden /><span>Compartilhar</span></button>
       </div>
 
       {tab === "unico" && <SinglePost pages={pages} groups={groups} accounts={accounts} applyTpl={applyTpl} onStateChange={onSingleState} initialDate={initialDate} />}
