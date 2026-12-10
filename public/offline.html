@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Publix — Sem conexão</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(160deg, #4f39f6, #2f0c63);
+    color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 24px;
+    text-align: center;
+  }
+  .box { max-width: 340px; }
+  img { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+  h1 { font-size: 26px; margin: 20px 0 6px; }
+  p { color: rgba(255,255,255,.82); font-size: 15px; line-height: 1.55; margin: 0 0 22px; }
+  button {
+    background: #fff; color: #4f39f6; border: 0; border-radius: 12px;
+    padding: 13px 26px; font-size: 16px; font-weight: 700; cursor: pointer;
+    font-family: inherit; min-height: 48px;
+  }
+  button:active { transform: scale(.98); }
+</style>
+</head>
+<body>
+  <div class="box">
+    <img src="/icons/icon-192.png" alt="Publix">
+    <h1>Sem conexão</h1>
+    <p>Você está sem internet no momento. Verifique sua conexão e tente de novo — suas publicações agendadas continuam sendo postadas pelo robô.</p>
+    <button type="button" onclick="location.reload()">Tentar de novo</button>
+  </div>
+</body>
+</html>

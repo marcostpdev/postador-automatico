@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellRing, Check, ChevronDown, Download, Globe, Moon, Sun } from "lucide-react";
+import { Bell, BellRing, Check, ChevronDown, Download, Globe, Moon, MoreVertical, Share, Sun, X } from "lucide-react";
 
 // Barra superior igual à do SocialSuite: Instalar app (PWA), Ativar avisos
 // (notificações do navegador), seletor PT (só PT-BR) e alternância de tema.
@@ -9,20 +9,39 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: string }>;
 };
 
+function detectStandalone() {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia?.("(display-mode: standalone)").matches
+    || (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+}
+
+function detectIOS() {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator.userAgent;
+  return /iphone|ipad|ipod/i.test(ua)
+    || (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
+}
+
 export default function TopBar() {
   const [installEvt, setInstallEvt] = useState<InstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
   const [notif, setNotif] = useState<string>("default");
   const [dark, setDark] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Instalação PWA: o botão só aparece quando o navegador oferece o prompt.
+    // Instalação PWA: guarda o prompt nativo quando o navegador oferece
+    // (Android/Chrome). No iPhone o Safari nunca dispara esse evento —
+    // nesse caso o botão abre as instruções manuais.
     const onPrompt = (e: Event) => { e.preventDefault(); setInstallEvt(e as InstallPromptEvent); };
-    const onInstalled = () => setInstallEvt(null);
+    const onInstalled = () => { setInstalled(true); setInstallEvt(null); setHelpOpen(false); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
-    if (window.matchMedia?.("(display-mode: standalone)").matches) setInstallEvt(null);
+    setInstalled(detectStandalone());
+    setIsIOS(detectIOS());
     if ("Notification" in window) setNotif(Notification.permission);
     setDark(document.documentElement.dataset.theme === "dark");
     return () => {
@@ -41,10 +60,14 @@ export default function TopBar() {
   }, [langOpen]);
 
   async function install() {
-    if (!installEvt) return;
-    await installEvt.prompt();
-    const choice = await installEvt.userChoice.catch(() => null);
-    if (choice?.outcome === "accepted") setInstallEvt(null);
+    if (installEvt) {
+      await installEvt.prompt();
+      const choice = await installEvt.userChoice.catch(() => null);
+      if (choice?.outcome === "accepted") setInstallEvt(null);
+    } else {
+      // Sem prompt nativo (iPhone ou Android sem oferta): mostra o passo a passo.
+      setHelpOpen(true);
+    }
   }
 
   async function enableNotifs() {
@@ -65,7 +88,7 @@ export default function TopBar() {
 
   return (
     <header className="topbar">
-      {installEvt && (
+      {!installed && (
         <button className="topbtn install" onClick={install} type="button">
           <Download size={16} /> Instalar app
         </button>
@@ -94,6 +117,39 @@ export default function TopBar() {
       <button className="themebtn" onClick={toggleTheme} type="button" aria-label={dark ? "Mudar para tema claro" : "Mudar para tema escuro"}>
         {dark ? <Moon size={18} /> : <Sun size={18} />}
       </button>
+
+      {helpOpen && (
+        <div className="modal-backdrop" onClick={() => setHelpOpen(false)}>
+          <div className="modal install-help" role="dialog" aria-modal="true" aria-label="Como instalar o Publix" onClick={(e) => e.stopPropagation()}>
+            <div className="install-help-head">
+              <h3>Instalar o Publix no celular</h3>
+              <button className="install-help-close" onClick={() => setHelpOpen(false)} type="button" aria-label="Fechar">
+                <X size={18} />
+              </button>
+            </div>
+            {isIOS ? (
+              <>
+                <p className="helptext">No iPhone a instalação é feita pelo Safari, em três toques:</p>
+                <ol className="install-steps">
+                  <li><Share size={17} /> Toque em <strong>Compartilhar</strong> (o quadrado com a seta pra cima, na barra do Safari).</li>
+                  <li><Download size={17} /> Role a lista e toque em <strong>“Adicionar à Tela de Início”</strong>.</li>
+                  <li><Check size={17} /> Toque em <strong>“Adicionar”</strong> — o Publix vira um ícone na sua tela, igual a um app.</li>
+                </ol>
+                <p className="helptext">Se você estiver em outro navegador, abra este endereço no Safari e repita os passos.</p>
+              </>
+            ) : (
+              <>
+                <p className="helptext">Para instalar o Publix como aplicativo:</p>
+                <ol className="install-steps">
+                  <li><MoreVertical size={17} /> Toque no menu <strong>⋮</strong> do navegador (canto superior).</li>
+                  <li><Download size={17} /> Toque em <strong>“Instalar app”</strong> ou <strong>“Adicionar à tela inicial”</strong>.</li>
+                  <li><Check size={17} /> Confirme em <strong>“Instalar”</strong> — o Publix vira um ícone na sua tela, igual a um app.</li>
+                </ol>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }
