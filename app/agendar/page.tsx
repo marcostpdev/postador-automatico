@@ -96,7 +96,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 }
 
 function FormatSeg({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  // Igual ao print do SocialSuite: FORMATO é um select, com o Feed como
+  // FORMATO é um select, com o Feed como
   // "Post de Feed Normal" e Reels/Story como equivalentes no mesmo select.
   return (
     <>

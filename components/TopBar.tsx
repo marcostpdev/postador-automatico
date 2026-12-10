@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell, BellRing, Check, ChevronDown, Download, Globe, Menu, Moon, MoreVertical, Share, Sun, X } from "lucide-react";
 
-// Barra superior igual à do SocialSuite: Instalar app (PWA), Ativar avisos
+// Barra superior: Instalar app (PWA), Ativar avisos
 // (notificações do navegador), seletor PT (só PT-BR) e alternância de tema.
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;

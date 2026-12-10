@@ -149,7 +149,7 @@ export async function publishPostsNow(
     .where(and(inArray(schema.posts.id, ids), eq(schema.posts.status, "agendado")))
     .orderBy(asc(schema.posts.scheduledAt), asc(schema.posts.id));
 
-  // ORDEM DE POSTAGEM (igual ao SocialSuite): quem manda é a ordem dos
+  // ORDEM DE POSTAGEM: quem manda é a ordem dos
   // ids recebidos — ela nasce da ordem dos cliques no seletor de páginas
   // (nº 1 posta primeiro, nº 2 em seguida...) e a criação grava os posts
   // nessa mesma ordem. Ordenar só pelo horário perderia a ordem quando

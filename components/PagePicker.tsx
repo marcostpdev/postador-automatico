@@ -7,7 +7,7 @@ type Page = { id: number; name: string; category?: string; accountId?: number | 
 type Group = { id: number; name: string; pageIds: number[] };
 type Account = { id: number; name?: string; label?: string };
 
-// Quadradinho azul com o "f" do Facebook, como no SocialSuite. O lucide
+// Quadradinho azul com o "f" do Facebook. O lucide
 // atual não traz mais o ícone da marca, então o "f" é um SVG inline
 // (contorno clássico do feather icons, preenchido de branco).
 function FacebookGlyph() {
@@ -20,7 +20,7 @@ function FacebookGlyph() {
   );
 }
 
-// Seletor de páginas em MODAL igual ao do SocialSuite: título
+// Seletor de páginas em MODAL: título
 // "Selecionar Páginas (selecionadas/total)", busca, links
 // Selecionar Filtradas/Limpar, conjuntos em chips e, em cada página
 // selecionada, o CÍRCULO ROXO com o número da ordem de postagem — a

@@ -1,5 +1,5 @@
 // Funções puras de texto dos posts: spintax [a|b|c] e variáveis
-// {nome} / {primeiro_nome} (estilo SocialSuite). Sem dependências.
+// {nome} / {primeiro_nome}. Sem dependências.
 
 // Resolve grupos de spintax [a|b|c] escolhendo uma alternativa de cada
 // grupo. Suporta vários grupos no mesmo texto; sem aninhamento.

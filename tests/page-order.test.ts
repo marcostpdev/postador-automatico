@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { addPagesInOrder, selectionOrder, togglePageSelection } from "@/lib/page-order";
 
-// Ordem de postagem numerada (igual ao SocialSuite): o array de seleção
+// Ordem de postagem numerada: o array de seleção
 // guarda a ordem dos cliques — posição 1 posta primeiro. Nada de ordem
 // alfabética nem por id.
 describe("ordem de seleção das páginas (ordem dos cliques)", () => {

@@ -1,4 +1,4 @@
-// Ordem de seleção das páginas no Agendar Post (igual ao SocialSuite):
+// Ordem de seleção das páginas no Agendar Post:
 // o array de ids selecionados guarda a ORDEM DOS CLIQUES — a página na
 // posição 1 é a primeira a postar, a 2 é a segunda, e assim por diante.
 // Esse array é a fonte da verdade: ele vai como `pageIds` para a API, que

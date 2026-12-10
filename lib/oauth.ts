@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { GRAPH_VERSION, MetaError } from "./meta";
 
 // Login do Facebook (OAuth server-side) — o botão "Adicionar conta com
-// Facebook" de Contas Conectadas, igual ao fluxo do SocialSuite: o usuário
+// Facebook" de Contas Conectadas: o usuário
 // clica, entra no Facebook, aceita as permissões e as Páginas voltam
 // importadas. Nenhum segredo passa pelo cliente: a troca do código pelo
 // token acontece só no servidor (rota de callback).

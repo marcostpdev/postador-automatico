@@ -1,4 +1,4 @@
-// Cálculos dos cartões da Dashboard (iguais aos do SocialSuite), a partir dos
+// Cálculos dos cartões da Dashboard, a partir dos
 // dados reais: fila de posts, páginas conectadas e métricas da Central de
 // Respostas. Funções puras para poder testar sem banco.
 

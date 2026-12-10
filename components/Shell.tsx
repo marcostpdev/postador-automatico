@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import TopBar from "@/components/TopBar";
 
-// Menu nos grupos/ordem do SocialSuite, com ícones em todos os itens:
+// Menu organizado em grupos, com ícones em todos os itens:
 // PRINCIPAL · PUBLICAÇÕES · GERENCIAR · SISTEMA.
 const GROUPS: { title: string; links: [string, string, LucideIcon][] }[] = [
   {

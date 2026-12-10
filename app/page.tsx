@@ -54,7 +54,7 @@ export default function Dashboard() {
     });
   }
 
-  // Gráfico de ÁREA igual ao do SocialSuite: área verde (publicados) com
+  // Gráfico de ÁREA: área verde (publicados) com
   // linha verde por cima + linha roxa (agendados), curvas suaves, grade
   // tracejada e datas "03 de dez." no eixo X.
   const rawMax = Math.max(1, ...days.map((d) => Math.max(d.pub, d.ag)));

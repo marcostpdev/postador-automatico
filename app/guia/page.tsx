@@ -11,7 +11,7 @@ export default function Guia() {
           <li>Cole os dois em <a href="/configuracoes">Configurações</a> aqui do painel e salve — o painel valida na hora.</li>
         </ol></div>
       <div className="card"><h2>Passo 2 · Preparar o botão “Adicionar conta” (Login do Facebook para Empresas)</h2>
-        <p>Com este passo feito uma única vez, conectar um perfil vira só clicar no botão, entrar no Facebook e aceitar as permissões — igual ao SocialSuite, sem colar token.</p>
+        <p>Com este passo feito uma única vez, conectar um perfil vira só clicar no botão, entrar no Facebook e aceitar as permissões — sem precisar colar token.</p>
         <p>Os apps novos da Meta usam o <strong>Login do Facebook para Empresas</strong>: nele, as permissões <strong>não</strong> vão no botão — elas ficam guardadas numa <strong>configuração</strong> criada dentro do app, e o painel usa o ID dela (<span className="mono">config_id</span>). Sem nenhuma configuração criada, o Facebook responde <strong>“Recurso indisponível”</strong> ao clicar no botão.</p>
         <ol>
           <li>No painel do seu app em <strong>developers.facebook.com</strong>, abra <strong>Login do Facebook para Empresas → Configurações</strong>.</li>
