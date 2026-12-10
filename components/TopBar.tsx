@@ -95,7 +95,7 @@ export default function TopBar({ onMenu }: { onMenu?: () => void }) {
       )}
       {!installed && (
         <button className="topbtn install" onClick={install} type="button">
-          <Download size={16} /> Instalar app
+          <Download size={16} /> <span className="topbtn-label">Instalar app</span>
         </button>
       )}
       <button

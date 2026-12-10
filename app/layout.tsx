@@ -31,16 +31,16 @@ export const metadata: Metadata = {
 };
 
 // theme-color por esquema de cor do SISTEMA: roxo da marca no claro e o
-// roxo bem escuro do menu (#1b1633) no escuro. O tema interno do Publix é
-// manual (botão sol/lua, salvo no aparelho); a meta acompanha o sistema
-// como aproximação para a barra do navegador/app instalado.
+// fundo quase preto do tema escuro (#0a0a0f) no escuro. O tema interno do
+// Publix é manual (botão sol/lua, salvo no aparelho); a meta acompanha o
+// sistema como aproximação para a barra do navegador/app instalado.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#625fff" },
-    { media: "(prefers-color-scheme: dark)", color: "#1b1633" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0f" },
   ],
 };
 

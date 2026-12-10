@@ -7,13 +7,14 @@
   --ok:#00bb7f; --erro:#e40014; --aviso:#f99c00;
   --sidebar:#625fff; --sidebar2:#4f39f6;
 }
-/* Tema escuro: conteúdo escuro E menu lateral escuro (roxo bem escuro,
-   quase preto, na família do roxo vivo do tema claro).
-   A pílula do item ativo continua violeta vivo para manter o destaque. */
+/* Tema escuro: fundo quase preto e NEUTRO (sem o tom azul-arroxeado de
+   antes) — é o fundo bem escuro que faz as cores vivas dos cartões,
+   bordas e ícones saltarem. Superfícies sobem um degrau por vez a partir
+   do fundo. A pílula do item ativo continua violeta vivo. */
 [data-theme="dark"]{
-  --bg:#14121f; --bg2:#1d1930; --card:#1f1b31; --card2:#292442;
-  --border:#38335a; --text:#f2f0fc; --muted:#a7a2c6;
-  --sidebar:#1b1633; --sidebar2:#14101f;
+  --bg:#0a0a0f; --bg2:#101018; --card:#12121a; --card2:#1b1b26;
+  --border:#262631; --text:#f2f0fc; --muted:#a8a8ba;
+  --sidebar:#131318; --sidebar2:#0b0b0e;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -52,7 +53,12 @@ a{color:var(--accent)}
 .topbtn.install:hover{background:#e3e1ff}
 .topbtn.alerts{background:#fff5e6;color:#c77400;border-color:#fde3b8}
 .topbtn.alerts:hover{background:#ffedcb}
-[data-theme="dark"] .topbtn.alerts{color:#f5b04c}
+/* No escuro, os botões da barra superior ganham a versão escura da sua
+   cor (fundo bem escuro com o acento vivo), em vez dos fundos claros. */
+[data-theme="dark"] .topbtn.install{background:#1e1b45;color:#c9c7ff;border-color:rgba(98,95,255,.55)}
+[data-theme="dark"] .topbtn.install:hover{background:#282360}
+[data-theme="dark"] .topbtn.alerts{background:#291e0d;color:#f5b04c;border-color:#5a430f}
+[data-theme="dark"] .topbtn.alerts:hover{background:#37290f}
 .topbtn.lang{background:var(--card);border-color:var(--border);color:var(--text)}
 .langwrap{position:relative}
 .langmenu{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(23,20,40,.18);padding:5px;min-width:210px;z-index:50}
@@ -116,14 +122,18 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04
   .navgroup{display:block}
   .sidebar-foot{margin-top:auto}
   .main{padding:16px}
-  .topbar{padding:10px 16px}
+  /* Barra superior SEMPRE em uma linha no celular: nada de quebrar a lua
+     pra segunda linha. "Instalar app" e "Ativar avisos" viram só ícone. */
+  .topbar{padding:10px 12px;flex-wrap:nowrap;gap:8px}
+  .topbtn.install{padding:8px 10px}
+  .topbtn.install .topbtn-label{display:none}
   .topbtn.alerts .topbtn-label{display:none}
   .tab{padding:9px 11px}
 }
-/* Gaveta no modo escuro: quase preta
-   (no desktop, o menu escuro segue no roxo bem escuro). */
+/* Gaveta no modo escuro: quase preta e neutra,
+   nos mesmos tons do menu lateral escuro do desktop. */
 @media(max-width:820px){
-  [data-theme="dark"] .sidebar{background:linear-gradient(180deg,#141419,#0b0b0e)}
+  [data-theme="dark"] .sidebar{background:linear-gradient(180deg,#131318,#0b0b0e)}
 }
 
 /* ===== Agendar Post ===== */
@@ -270,31 +280,43 @@ th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04
 [data-theme="dark"] .chatmsg,[data-theme="dark"] .batchitem,[data-theme="dark"] .grade-dia,
 [data-theme="dark"] .captionbar,[data-theme="dark"] .empty{background:var(--card2)}
 [data-theme="dark"] .tabs{background:var(--card2)}
-[data-theme="dark"] .dropzone{background:var(--card2);border-color:#4a4663}
-[data-theme="dark"] .dropzone .dz-icon{background:#2c2660;color:#a5a3ff}
-[data-theme="dark"] .chart-iconbox{background:#2c2660;color:#a5a3ff}
+[data-theme="dark"] .dropzone{background:var(--card2);border-color:#35354a}
+[data-theme="dark"] .dropzone .dz-icon{background:#221e4e;color:#a5a3ff}
+[data-theme="dark"] .chart-iconbox{background:#221e4e;color:#a5a3ff}
+[data-theme="dark"] .uploadbtn{background:var(--card2)}
+[data-theme="dark"] .batchitem img,[data-theme="dark"] .batchitem video{background:var(--card2)}
+[data-theme="dark"] .switch .track{background:#3a3a46}
+/* Alertas e selos de status no escuro: versão escura da cor, texto claro
+   legível — nada de retângulos claros estourando no fundo quase preto. */
+[data-theme="dark"] .alert.erro{background:#2a0f12;border-color:#5c1d24;color:#fda4af}
+[data-theme="dark"] .alert.ok{background:#0a2016;border-color:#14532d;color:#86efac}
+[data-theme="dark"] .alert.aviso{background:#241a05;border-color:#574207;color:#fcd34d}
+[data-theme="dark"] .upstatus.ok{background:#0c3520;color:#4ade80}
+[data-theme="dark"] .upstatus.erro{background:#3d1414;color:#f87171}
+[data-theme="dark"] .upstatus.enviando{background:#221e4e;color:#a5a3ff}
 [data-theme="dark"] .mediathumb img,[data-theme="dark"] .mediathumb video,[data-theme="dark"] .preview-media{background:var(--card2)}
-/* Tema escuro: cada cartão da Dashboard ganha a versão ESCURA da sua cor
-   — números brancos, rótulos cinza-claros
-   e a caixinha do ícone na cor viva do cartão. No claro, vale o pastel. */
+/* Tema escuro: cada cartão da Dashboard fica BEM escuro, com o matiz da
+   sua cor só insinuado no fundo — quem carrega a cor viva é a BORDA
+   (saturada, discreta) e a caixinha do ícone. Números brancos, rótulos
+   cinza-claros. No claro, vale o pastel. */
 [data-theme="dark"] .statcard{color:#f4f2ff}
-[data-theme="dark"] .statcard-label{color:#a49fc0}
-[data-theme="dark"] .statcard-support{color:#a49fc0}
-[data-theme="dark"] .statcard.lilas{background:#191631;border-color:rgba(98,95,255,.38)}
-[data-theme="dark"] .statcard.lilas .statcard-icon{background:#2c2660;color:#a5a3ff}
-[data-theme="dark"] .statcard.menta{background:#0a2118;border-color:rgba(47,230,167,.25)}
-[data-theme="dark"] .statcard.menta .statcard-icon{background:#0f3a26;color:#2fe6a7}
-[data-theme="dark"] .statcard.azul{background:#0c1c31;border-color:rgba(99,169,255,.25)}
-[data-theme="dark"] .statcard.azul .statcard-icon{background:#153259;color:#4da6ff}
-[data-theme="dark"] .statcard.neutro{background:#1f1f23;border-color:rgba(255,255,255,.09)}
-[data-theme="dark"] .statcard.neutro .statcard-icon{background:#2f2f35;color:#c7c7cf}
-[data-theme="dark"] .statcard.dms{background:#1d1433;border-color:rgba(167,139,250,.28)}
-[data-theme="dark"] .statcard.dms .statcard-icon{background:#33205e;color:#c4a0ff}
-[data-theme="dark"] .statcard.rosa{background:#2a101f;border-color:rgba(248,127,185,.25)}
-[data-theme="dark"] .statcard.rosa .statcard-icon{background:#481a33;color:#fb64b6}
-[data-theme="dark"] .taxa-selo.otimo{background:#0f3a26;color:#2fe6a7}
-[data-theme="dark"] .taxa-selo.bom{background:#3a2c07;color:#fbbf24}
-[data-theme="dark"] .taxa-selo.atencao{background:#3d1414;color:#f87171}
+[data-theme="dark"] .statcard-label{color:#a8a8ba}
+[data-theme="dark"] .statcard-support{color:#a8a8ba}
+[data-theme="dark"] .statcard.lilas{background:#0d0c1e;border-color:rgba(98,95,255,.55)}
+[data-theme="dark"] .statcard.lilas .statcard-icon{background:#221e4e;color:#a5a3ff}
+[data-theme="dark"] .statcard.menta{background:#061a10;border-color:rgba(47,230,167,.5)}
+[data-theme="dark"] .statcard.menta .statcard-icon{background:#0c3520;color:#2fe6a7}
+[data-theme="dark"] .statcard.azul{background:#071426;border-color:rgba(48,128,255,.5)}
+[data-theme="dark"] .statcard.azul .statcard-icon{background:#122e56;color:#4da6ff}
+[data-theme="dark"] .statcard.neutro{background:#111114;border-color:rgba(255,255,255,.14)}
+[data-theme="dark"] .statcard.neutro .statcard-icon{background:#26262c;color:#c7c7cf}
+[data-theme="dark"] .statcard.dms{background:#100a20;border-color:rgba(167,139,250,.5)}
+[data-theme="dark"] .statcard.dms .statcard-icon{background:#2b1a50;color:#c4a0ff}
+[data-theme="dark"] .statcard.rosa{background:#170a12;border-color:rgba(246,51,154,.5)}
+[data-theme="dark"] .statcard.rosa .statcard-icon{background:#3d1429;color:#fb64b6}
+[data-theme="dark"] .taxa-selo.otimo{background:#0c3520;color:#2fe6a7}
+[data-theme="dark"] .taxa-selo.bom{background:#2e2305;color:#fbbf24}
+[data-theme="dark"] .taxa-selo.atencao{background:#331011;color:#f87171}
 /* A maquete de celular da Bio continua branca, com texto escuro. */
 [data-theme="dark"] .phone{background:#fff;color:#232033}
 
