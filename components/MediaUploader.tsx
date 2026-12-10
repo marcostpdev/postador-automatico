@@ -219,7 +219,7 @@ export default function MediaUploader({
                   disabled={blobOn === null}
                   onClick={() => fileRef.current?.click()}
                 >
-                  <Plus size={26} aria-hidden />
+                  <Plus size={22} aria-hidden />
                   <span>+ Foto</span>
                 </button>
               )}
@@ -246,7 +246,7 @@ export default function MediaUploader({
             onDragLeave={() => setDrag(false)}
             onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
           >
-            <Upload size={26} aria-hidden />
+            <Upload size={22} aria-hidden />
           </button>
           <button
             type="button"
@@ -268,7 +268,7 @@ export default function MediaUploader({
           onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
         >
-          <div className="dz-icon" aria-hidden><ImageIcon size={30} /></div>
+          <div className="dz-icon" aria-hidden><ImageIcon size={24} aria-hidden /></div>
           <div className="dz-title">Arraste os arquivos aqui ou clique para fazer upload</div>
           <div className="dz-sub">Selecione 1 foto para anexar ao comentário</div>
           <div className="dz-sub">Todos os formatos de imagem (jpg, png, webp, gif, avif, bmp, svg) e vídeos (mp4, mov, webm) — até {MAX_FILE_MB} MB por arquivo</div>

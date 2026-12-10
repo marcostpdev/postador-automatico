@@ -922,3 +922,21 @@ button,input,select,textarea{touch-action:manipulation}
   .comment-delay-unit{font-size:11px}
 }
 @media(max-width:380px){.comment-delay-label{font-size:11.5px}}
+
+/* ===== Agendar Post: ícones proporcionais, sem desalinhar =====
+   Ícone de rótulo com 14px, de dentro do campo com 15px, sempre
+   centralizado com o texto e sem mudar altura de campo/aba/botão
+   do padrão aprovado (campo de 42px, fonte de 14,5px, rótulo de 11px). */
+.agendar-page .ag-label-icon{display:flex;align-items:center;gap:6px}
+.agendar-page .ag-label-icon svg{width:14px;height:14px;flex:none}
+.agendar-page .ag-field-icon{position:relative;margin:0 0 var(--ag-gap)}
+.agendar-page .ag-field-icon>svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:#8e8e9a;pointer-events:none;z-index:1}
+.agendar-page .ag-field-icon select,.agendar-page .ag-field-icon input{margin:0 !important;padding-left:35px !important;width:100%}
+.agendar-page .ag-zap-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.agendar-page .ag-zap-btn svg{width:15px;height:15px;flex:none}
+.agendar-page .tab svg{flex:none}
+.agendar-page .expand-link svg,.agendar-page .comment-delete-label svg,
+.agendar-page .comment-delay-label svg,.agendar-page .republish-title svg,
+.agendar-page .options-card h2 svg{flex:none}
+.agendar-page .dropzone .dz-icon{width:52px;height:52px;margin-bottom:10px}
+.agendar-page .dropzone .dz-icon svg{width:24px;height:24px}
