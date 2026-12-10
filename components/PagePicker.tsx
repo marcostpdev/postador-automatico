@@ -13,7 +13,7 @@ type Account = { id: number; name?: string; label?: string };
 function FacebookGlyph() {
   return (
     <span className="pp-fb" aria-hidden>
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="#fff" aria-hidden>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="#fff" aria-hidden>
         <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
       </svg>
     </span>
@@ -102,7 +102,7 @@ export default function PagePicker({
             </div>
 
             <div className="pp-search">
-              <Search size={17} className="pp-search-icon" aria-hidden />
+              <Search size={16} className="pp-search-icon" aria-hidden />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
@@ -126,7 +126,7 @@ export default function PagePicker({
               {filteredGroups.length > 0 && (
                 <div className="pp-groups">
                   <div className="pp-groups-label">
-                    <Users size={15} aria-hidden /> CONJUNTOS
+                    <Users size={14} aria-hidden /> CONJUNTOS
                   </div>
                   <div className="pp-chips">
                     {filteredGroups.map((g) => {
@@ -163,7 +163,7 @@ export default function PagePicker({
                       onChange={() => onChange(togglePageSelection(value, p.id))}
                     />
                     <span className={`pp-check${checked ? " on" : ""}`} aria-hidden>
-                      {checked && <Check size={15} strokeWidth={3.5} />}
+                      {checked && <Check size={14} strokeWidth={3.5} />}
                     </span>
                     <FacebookGlyph />
                     <span className="pp-meta">
@@ -178,7 +178,7 @@ export default function PagePicker({
 
             <div className="pp-foot">
               <button type="button" className="pp-done" onClick={() => setOpen(false)}>
-                <Check size={19} strokeWidth={3} aria-hidden />
+                <Check size={18} strokeWidth={3} aria-hidden />
                 Concluir ({n} selecionada{n === 1 ? "" : "s"})
               </button>
             </div>
