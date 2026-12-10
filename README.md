@@ -130,46 +130,74 @@ Postgres (o cliente já roda com `prepare: false`, que é o que o pooler em
 modo transação exige, e liga o SSL sozinho nos hosts do Supabase). A virada
 é: **copiar os dados → trocar a variável → redeploy**.
 
-**Passo a passo da virada:**
+**Passo a passo da virada** (o caminho principal é **dentro do próprio
+app**, por uma rota temporária de migração — nenhum segredo passa pelo
+terminal nem pelo chat; as strings são gravadas direto na Vercel):
 
 1. **Criar o projeto no Supabase** (supabase.com): conta gratuita → **New
-   project** → região **São Paulo (sa-east-1)** → senha do banco (guardar
-   bem). Esperar o projeto ficar pronto (~2 min).
-2. **Pegar a connection string do POOLER**: no projeto, **Connect** (ou
-   Settings → Database) → **Connection pooling** → URI da **porta 6543**
-   (modo transação). É essa URL que vai no destino e, depois, na Vercel.
-   Não usar a conexão direta (porta 5432): ela tem limite baixo de conexões
+   project** → senha do banco (guardar bem). Esperar o projeto ficar
+   pronto (~2 min) e com status **Healthy**.
+2. **Pegar a connection string do POOLER**: no projeto, **Connect** →
+   **Transaction pooler** → URI da **porta 6543** (modo transação),
+   trocando o `[YOUR-PASSWORD]` pela senha definida na criação. Não usar
+   a conexão direta (porta 5432): ela tem limite baixo de conexões
    simultâneas e não é feita para serverless.
-3. **Copiar os dados** com o script que vem no repositório (ele recria o
-   schema no destino pelas migrations Drizzle, copia todas as tabelas
-   preservando IDs e confere as contagens linha a linha):
+3. **Gravar as duas variáveis na Vercel** (projeto → **Settings →
+   Environment Variables**, ambiente **Production**):
+   - `OLD_DATABASE_URL` = a connection string **atual do Neon** (copiar o
+     valor que hoje está em `DATABASE_URL`, sem alterar o original ainda);
+   - `DATABASE_URL` = **editar** colando a string do pooler do Supabase
+     (passo 2) por cima da antiga.
+4. **Redeploy**: aba **Deployments** → ⋯ no último deploy → **Redeploy**
+   (editar variável não reinicia o app sozinho). A partir daqui o painel
+   já roda sobre o Supabase **vazio**: o login funciona normalmente (ele
+   depende só da `PAINEL_SENHA`, não do banco) e as telas abrem com os
+   dados vazios até o passo 5 terminar — é esperado. Se quiser evitar
+   execuções falhas do robô nesses poucos minutos, pause o job no
+   cron-job.org e retome no passo 6.
+5. **Rodar a cópia** chamando a rota temporária com o mesmo segredo do
+   robô (uma chamada só):
 
    ```bash
-   SOURCE_DATABASE_URL="<URL atual do Neon>" \
-   TARGET_DATABASE_URL="<URL do pooler do Supabase, porta 6543>" \
-   npm run db:migrate-to -- --yes
+   curl -X POST "https://<endereço do app>/api/admin/migrate-db" \
+     -H "Authorization: Bearer <CRON_SECRET>"
    ```
 
-   Sem `--yes`, o script só mostra o plano e não toca em nada. Ele **se
-   recusa** a rodar se o destino for igual à origem ou igual ao
-   `DATABASE_URL` do ambiente (proteção contra apagar o banco errado), e
-   termina com erro se qualquer contagem divergir.
-4. **Trocar a variável na Vercel**: projeto → **Settings → Environment
-   Variables** → editar `DATABASE_URL` (Production) colando a URL do pooler
-   do Supabase. **Anotar a URL antiga do Neon** antes de salvar (é o caminho
-   de volta).
-5. **Redeploy**: aba **Deployments** → ⋯ no último deploy → **Redeploy**
-   (editar variável não reinicia o app sozinho).
+   A rota cria o schema no Supabase pelas migrations, copia as **14
+   tabelas** preservando IDs e responde um JSON com `ok: true` e as
+   contagens de cada tabela (origem × destino, têm que ser iguais). Se o
+   destino já tiver contas/páginas (já migrado), ela **recusa** com 409 —
+   nada duplica. As URLs e senhas nunca aparecem na resposta.
 6. **Conferir**: entrar no painel (a senha é a mesma), abrir **Dashboard**
    (páginas e fila com os números de antes), **Contas Conectadas** e
    **Configurações** (a última execução do robô tem que continuar
    atualizando a cada minuto). Fazer um post de teste com “Publicar Agora”.
+7. **Limpeza depois de confirmado** (não pular): apagar a variável
+   `OLD_DATABASE_URL` na Vercel e fazer redeploy. A rota
+   `/api/admin/migrate-db` é **temporária**: ela é removida do código num
+   commit logo após a virada (até lá, fica protegida pelo `CRON_SECRET` e
+   pela trava de “já migrado”).
 
-**Como voltar atrás:** o banco do Neon continua lá, intacto — o script só
-lê dele. Se algo der errado no Supabase, é só recolocar a URL antiga do Neon
-na `DATABASE_URL` da Vercel e fazer redeploy; o painel volta exatamente de
-onde estava (posts agendados durante o problema podem precisar de uma
-olhada na Fila, pois foram gravados no banco novo).
+**Alternativa pelo terminal:** o script `scripts/migrate-db.mjs` faz a
+mesma cópia por fora do app (ele apaga e recria o destino; sem `--yes`,
+só mostra o plano):
+
+```bash
+SOURCE_DATABASE_URL="<URL atual do Neon>" \
+TARGET_DATABASE_URL="<URL do pooler do Supabase, porta 6543>" \
+npm run db:migrate-to -- --yes
+```
+
+Ele **se recusa** a rodar se o destino for igual à origem ou igual ao
+`DATABASE_URL` do ambiente (proteção contra apagar o banco errado). A
+lógica da cópia é uma só, compartilhada entre o script e a rota:
+`lib/db-migrate.mjs`.
+
+**Como voltar atrás:** o banco do Neon continua lá, intacto — a cópia só
+lê dele. Se algo der errado no Supabase, é só recolocar a URL antiga do
+Neon na `DATABASE_URL` da Vercel e fazer redeploy; o painel volta
+exatamente de onde estava (posts agendados durante o problema podem
+precisar de uma olhada na Fila, pois foram gravados no banco novo).
 
 ## Robô automático (agendador externo gratuito)
 
