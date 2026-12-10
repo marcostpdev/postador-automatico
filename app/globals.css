@@ -25,7 +25,13 @@ a{color:var(--accent)}
 /* Menu lateral roxo vivo. */
 .sidebar{width:248px;background:linear-gradient(180deg,var(--sidebar),var(--sidebar2));padding:18px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;color:#fff;overflow-y:auto}
 .logo{display:flex;align-items:center;gap:10px;padding:2px 8px 18px;color:#fff}
-.logo-tile{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#e12afb,#fe6e00);color:#fff;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.logo-tile{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#e12afb,#fe6e00);color:#fff;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.25);position:relative}
+/* Bolinha verde "online" no canto da logo, com anel que pulsa sem parar.
+   A borda usa a cor do topo do menu lateral (--sidebar muda com o tema),
+   então o recorte da bolinha combina no claro e no escuro. */
+.online-dot{position:absolute;bottom:-2px;right:-2px;width:10px;height:10px;border-radius:50%;background:#22c55e;border:2px solid var(--sidebar);z-index:1}
+.online-dot::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #22c55e;animation:online-pulso 1.8s ease-out infinite}
+@keyframes online-pulso{0%{transform:scale(.6);opacity:.9}70%{transform:scale(1.9);opacity:0}100%{transform:scale(1.9);opacity:0}}
 .logo-text{font-size:19px;font-weight:800;line-height:1.2;min-width:0}
 .logo-text small{display:block;font-size:11px;color:rgba(255,255,255,.72);font-weight:500;margin-top:2px;line-height:1.3}
 .navlink{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;color:rgba(255,255,255,.88);text-decoration:none;font-size:14.5px;margin-bottom:2px}
@@ -41,6 +47,7 @@ a{color:var(--accent)}
 .sidebar-foot{margin-top:auto}
 .sidebar-user{display:flex;gap:10px;align-items:center;padding:14px 8px 2px;border-top:1px solid rgba(255,255,255,.2);margin-top:14px}
 .sidebar-user .avatarini{background:linear-gradient(135deg,#ac4bff,#625fff);color:#fff}
+.sidebar-user .avatarphoto{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}
 .sidebar-user .who{min-width:0;flex:1}
 .sidebar-user .who strong{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sidebar-user .who span{font-size:12px;color:rgba(255,255,255,.75)}

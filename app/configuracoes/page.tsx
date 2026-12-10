@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/components/api";
 import PauseControls from "@/components/PauseControls";
+import ProfilePhotoCard from "@/components/ProfilePhotoCard";
 
 export default function Configuracoes() {
   const [appId, setAppId] = useState("");
@@ -64,6 +65,7 @@ export default function Configuracoes() {
       <p className="sub">Credenciais do seu app da Meta e preferências do painel.</p>
       {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
       <PauseControls />
+      <ProfilePhotoCard />
       <div className="card">
         <h2>Passo 1 · App da Meta (API)</h2>
         <p style={{ color: "var(--muted)" }}>Ao salvar, o painel confere o App ID e a Chave secreta direto na Meta e só salva se estiverem certos. Veja o passo a passo no <a href="/guia">Guia da API Meta</a>.</p>

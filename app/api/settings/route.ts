@@ -37,6 +37,7 @@ export async function GET(req: Request) {
     lastRobotRun,
     publicationsPaused: await getPublicationsPaused(),
     overdueCount: await countOverduePosts(),
+    profilePhotoUrl: await getSetting("profile_photo_url"),
   });
 }
 
@@ -57,6 +58,8 @@ export async function POST(req: Request) {
   if (body.loginConfigId !== undefined) await setSetting("meta_login_config_id", String(body.loginConfigId).trim());
   // Pausa global das publicações: liga/desliga sem tocar nas credenciais.
   if (body.publicationsPaused !== undefined) await setPublicationsPaused(!!body.publicationsPaused);
+  // Foto de perfil do menu lateral: salva a URL enviada (string vazia = remover).
+  if (body.profilePhotoUrl !== undefined) await setSetting("profile_photo_url", String(body.profilePhotoUrl).trim());
   if (appId || appSecret) {
     const current = await getMetaCredentials();
     const idFinal = appId || current.appId;

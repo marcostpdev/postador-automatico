@@ -51,6 +51,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [pubPaused, setPubPaused] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState("");
 
   // Gaveta mobile: fecha ao trocar de página, no Esc e trava a rolagem do fundo.
   useEffect(() => { setDrawerOpen(false); }, [path]);
@@ -79,12 +80,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     }).catch(() => setReady(true));
   }, [bare]);
 
-  // Faixa de aviso da pausa global: confere o estado a cada troca de rota
-  // (ligar/desligar a pausa na Fila ou em Configurações reflete ao navegar).
+  // Faixa de aviso da pausa global + foto de perfil: confere o estado a cada
+  // troca de rota (ligar/desligar a pausa ou trocar a foto nas Configurações
+  // reflete ao navegar).
   useEffect(() => {
     if (bare) { setPubPaused(false); return; }
     fetch("/api/settings").then((r) => r.json()).then((d) => {
       setPubPaused(!!d.publicationsPaused);
+      setProfilePhoto(typeof d.profilePhotoUrl === "string" ? d.profilePhotoUrl : "");
     }).catch(() => {});
   }, [bare, path]);
 
@@ -98,7 +101,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <X size={20} />
         </button>
         <div className="logo">
-          <span className="logo-tile"><Send size={19} /></span>
+          <span className="logo-tile"><Send size={19} /><span className="online-dot" aria-hidden="true" /></span>
           <span className="logo-text">Publix<small>Suas publicações no automático.</small></span>
         </div>
         {GROUPS.map((g) => (
@@ -118,7 +121,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         ))}
         <div className="sidebar-foot">
           <div className="sidebar-user">
-            <span className="avatarini">M</span>
+            {profilePhoto ? (
+              <img className="avatarphoto" src={profilePhoto} alt="Foto de perfil de Marcos Teixeira" />
+            ) : (
+              <span className="avatarini">M</span>
+            )}
             <div className="who">
               <strong>Marcos Teixeira</strong>
               <span>Publix</span>
