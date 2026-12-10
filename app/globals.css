@@ -940,3 +940,30 @@ button,input,select,textarea{touch-action:manipulation}
 .agendar-page .options-card h2 svg{flex:none}
 .agendar-page .dropzone .dz-icon{width:52px;height:52px;margin-bottom:10px}
 .agendar-page .dropzone .dz-icon svg{width:24px;height:24px}
+
+/* ===== Agendar Post: emoji dentro da tela e Atrasar alinhado =====
+   O painel de emojis nunca passa da largura da tela (o deslocamento
+   para caber é calculado no EmojiButton). Na linha do Atrasar, nenhum
+   item encolhe por baixo do outro: rótulo, campo e unidade têm largura
+   própria e a fonte desce um degrau no celular para caber sem sobrepor. */
+.emojipop{box-sizing:border-box;max-width:calc(100vw - 16px)}
+.comment-delay-box{gap:7px}
+.comment-delay-label{flex:none;white-space:nowrap}
+.comment-delay-box input{flex:none;width:48px}
+.comment-delay-unit{flex:none;white-space:nowrap}
+@media(max-width:430px){
+  .comment-delay-box{gap:6px;padding:0 10px}
+  .comment-delay-label{font-size:12.5px;gap:5px}
+  .comment-delay-label svg{width:14px;height:14px}
+  .comment-delay-box input{width:44px}
+  .comment-delay-unit{font-size:11.5px}
+}
+@media(max-width:380px){
+  .comment-delay-box{gap:5px;padding:0 9px}
+  .comment-delay-label{font-size:12px}
+  .comment-delay-box input{width:42px}
+  .comment-delay-unit{font-size:11px}
+}
+.comment-delay-box{align-items:center}
+.comment-delay-box>*{align-self:center}
+.comment-delay-box input{margin:0 !important}

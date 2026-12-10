@@ -32,7 +32,30 @@ export default function EmojiButton({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [popLeft, setPopLeft] = useState(0);
   const wrapRef = useRef<HTMLSpanElement>(null);
+
+  // O painel tem 252px e abre a partir do botão: se o botão está perto da
+  // borda direita (emoji do Primeiro Comentário), desloca o painel para a
+  // esquerda o quanto for preciso para caber inteiro dentro da tela.
+  function clampPop() {
+    const el = wrapRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const width = Math.min(252, window.innerWidth - 16);
+    let left = 0;
+    if (rect.left + width > window.innerWidth - 8) left = window.innerWidth - 8 - width - rect.left;
+    if (rect.left + left < 8) left = 8 - rect.left;
+    setPopLeft(left);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    clampPop();
+    window.addEventListener("resize", clampPop);
+    return () => window.removeEventListener("resize", clampPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open ]);
 
   useEffect(() => {
     if (!open) return;
@@ -55,9 +78,9 @@ export default function EmojiButton({
 
   return (
     <span ref={wrapRef} style={{ position: "relative", display: "inline-block" }}>
-      <button type="button" className={className} aria-label="Inserir emoji" onClick={() => setOpen((o) => !o)}>{label}</button>
+      <button type="button" className={className} aria-label="Inserir emoji" onClick={() => { clampPop(); setOpen((o) => !o); }}>{label}</button>
       {open && (
-        <div className="emojipop" style={{ top: "calc(100% + 6px)", left: 0 }}>
+        <div className="emojipop" style={{ top: "calc(100% + 6px)", left: popLeft }}>
           {EMOJIS.map((e) => (
             <button key={e} type="button" onClick={() => pick(e)}>{e}</button>
           ))}
