@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api } from "@/components/api";
+import FacebookIcon from "@/components/FacebookIcon";
 
 export default function Paginas() {
   const [pages, setPages] = useState<any[]>([]);
@@ -88,7 +89,7 @@ export default function Paginas() {
         {shown.length === 0 ? <div className="empty">Nenhuma Página conectada ainda.</div> : (
           shown.map((p: any) => (
             <div key={p.id} className="row" style={{ borderBottom: "1px solid var(--border)", padding: "8px 0" }}>
-              <span className="avatarini">{(p.name || "?").slice(0, 1).toUpperCase()}</span>
+              <FacebookIcon size={36} />
               <span style={{ flex: 1 }}><strong>{p.name}</strong><br /><span style={{ color: "var(--muted)", fontSize: 13 }}>Facebook</span></span>
               <a href={`https://facebook.com/${p.fbPageId}`} target="_blank" rel="noreferrer">Ver página</a>
             </div>

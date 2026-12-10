@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const title = await getSetting("bio_title");
   const description = await getSetting("bio_description");
   const photo = await getSetting("bio_photo");
-  const colorPrimary = (await getSetting("bio_color_primary")) || "#6d28d9";
+  const colorPrimary = (await getSetting("bio_color_primary")) || "#625fff";
   const colorBg = (await getSetting("bio_color_bg")) || "#0e0b1e";
   const slug = await getSetting("bio_slug");
   return Response.json({
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     if (p.title !== undefined) await setSetting("bio_title", String(p.title||""));
     if (p.description !== undefined) await setSetting("bio_description", String(p.description||""));
     if (p.photo !== undefined) await setSetting("bio_photo", String(p.photo||""));
-    if (p.colorPrimary !== undefined) await setSetting("bio_color_primary", String(p.colorPrimary||"#6d28d9"));
+    if (p.colorPrimary !== undefined) await setSetting("bio_color_primary", String(p.colorPrimary||"#625fff"));
     if (p.colorBg !== undefined) await setSetting("bio_color_bg", String(p.colorBg||"#0e0b1e"));
     if (p.slug !== undefined) await setSetting("bio_slug", String(p.slug||""));
     return Response.json({ ok: true });

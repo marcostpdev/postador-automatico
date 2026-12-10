@@ -9,13 +9,13 @@ export default function Bio() {
   const [description, setDescription] = useState("");
   const [photo, setPhoto] = useState("");
   const [photoArr, setPhotoArr] = useState<string[]>([]);
-  const [colorPrimary, setColorPrimary] = useState("#6d28d9");
+  const [colorPrimary, setColorPrimary] = useState("#625fff");
   const [colorBg, setColorBg] = useState("#ffffff");
   const [slug, setSlug] = useState("");
   const [msg, setMsg] = useState<any>(null);
   const [editMap, setEditMap] = useState<Record<number,{title:string,url:string}>>({});
 
-  async function load() { const d = await api("/api/bio"); setLinks(d.links || []); setTitle(d.title||""); setDescription(d.description||""); setPhoto(d.photo||""); setPhotoArr(d.photo?[d.photo]:[]); setColorPrimary(d.colorPrimary||"#6d28d9"); setColorBg(d.colorBg||"#ffffff"); setSlug(d.slug||""); const m:any={}; (d.links||[]).forEach((l:any)=>m[l.id]={title:l.title,url:l.url}); setEditMap(m); }
+  async function load() { const d = await api("/api/bio"); setLinks(d.links || []); setTitle(d.title||""); setDescription(d.description||""); setPhoto(d.photo||""); setPhotoArr(d.photo?[d.photo]:[]); setColorPrimary(d.colorPrimary||"#625fff"); setColorBg(d.colorBg||"#ffffff"); setSlug(d.slug||""); const m:any={}; (d.links||[]).forEach((l:any)=>m[l.id]={title:l.title,url:l.url}); setEditMap(m); }
   useEffect(() => { load(); }, []);
   async function saveProfile(){ const r=await api("/api/bio",{method:"POST",body:JSON.stringify({profile:{title,description,photo,colorPrimary,colorBg,slug}})}); setMsg(r.ok?{tipo:"ok",texto:"Alterações salvas!"}:{tipo:"erro",texto:r.error}); }
   async function addButton(){ const r=await api("/api/bio",{method:"POST",body:JSON.stringify({title:"Novo botão",url:"https://",position:links.length})}); if(r.ok) load(); }

@@ -51,7 +51,7 @@ export default function Links() {
       {tab==="metricas" ? (
         <div>
           <div className="card"><h2>Trajetória de Cliques</h2>
-            {stats ? <svg viewBox="0 0 600 160" style={{width:"100%",height:160}}>{stats.byDay.map((d:any,i:number)=>{ const h=Math.round((d.clicks/maxDay)*120); return <g key={d.day}><rect x={10+i*19} y={140-h} width={14} height={h} fill="#6d28d9"><title>{d.day}: {d.clicks}</title></rect></g>; })}<line x1="0" y1="140" x2="600" y2="140" stroke="#ddd6fe" /></svg> : <p>Carregando…</p>}
+            {stats ? <svg viewBox="0 0 600 160" style={{width:"100%",height:160}}>{stats.byDay.map((d:any,i:number)=>{ const h=Math.round((d.clicks/maxDay)*120); return <g key={d.day}><rect x={10+i*19} y={140-h} width={14} height={h} fill="#625fff"><title>{d.day}: {d.clicks}</title></rect></g>; })}<line x1="0" y1="140" x2="600" y2="140" stroke="#ddd6fe" /></svg> : <p>Carregando…</p>}
           </div>
           <div className="card"><h2>ORIGENS DO TRÁFEGO (REFERRERS)</h2>{!stats?.referrers?.length ? <p>Nenhum dado ainda.</p> : stats.referrers.map((r:any)=><div key={r.host} className="row" style={{justifyContent:"space-between"}}><span>{r.host}</span><span>{r.clicks}</span></div>)}</div>
           <div className="card"><h2>DISPOSITIVOS DE ACESSO</h2>{!stats?.devices?.length ? <p>Nenhum dado ainda.</p> : stats.devices.map((r:any)=><div key={r.device} className="row" style={{justifyContent:"space-between"}}><span>{r.device}</span><span>{r.clicks}</span></div>)}</div>

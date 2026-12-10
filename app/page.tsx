@@ -130,16 +130,16 @@ export default function Dashboard() {
             <p className="chart-sub">7 dias antes e 7 dias depois de hoje</p>
           </div>
           <div className="chart-legend">
-            <span><i style={{ background: "#1fbf85" }} />Publicados</span>
-            <span><i style={{ background: "#7261f8" }} />Agendados</span>
+            <span><i style={{ background: "#00bb7f" }} />Publicados</span>
+            <span><i style={{ background: "#625fff" }} />Agendados</span>
           </div>
         </div>
         <div className="chart">
           <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }} role="img" aria-label="Gráfico de atividade">
             <defs>
               <linearGradient id="pubFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#1fbf85" stopOpacity="0.38" />
-                <stop offset="100%" stopColor="#1fbf85" stopOpacity="0.02" />
+                <stop offset="0%" stopColor="#00bb7f" stopOpacity="0.38" />
+                <stop offset="100%" stopColor="#00bb7f" stopOpacity="0.02" />
               </linearGradient>
             </defs>
             {ticks.map((t, i) => {
@@ -152,8 +152,8 @@ export default function Dashboard() {
               );
             })}
             <path d={pubArea} fill="url(#pubFill)" />
-            <path d={pubLine} fill="none" stroke="#1fbf85" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            <path d={agLine} fill="none" stroke="#7261f8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={pubLine} fill="none" stroke="#00bb7f" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={agLine} fill="none" stroke="#625fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
             {days.map((d, i) => (
               i % 4 === 0 ? (
                 <text key={i} x={pt(i, 0).x} y={H - 6} textAnchor="middle" fontSize="11" fill="var(--muted)">{d.label}</text>

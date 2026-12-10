@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { api, fmtDate } from "@/components/api";
+import FacebookIcon from "@/components/FacebookIcon";
 import { facebookPostUrl } from "@/lib/text";
 
 type Lote = { key: string; posts: any[]; first: any };
@@ -145,7 +146,7 @@ export default function Fila() {
               <div key={l.key} className="lotecard">
                 <div className="row" style={{ justifyContent: "space-between" }}>
                   <input type="checkbox" checked={selLotes.includes(l.key)} onChange={() => toggleLote(l.key)} aria-label="Selecionar lote" />
-                  <span className="fbicon">f</span>
+                  <FacebookIcon size={28} />
                   <span className="badge">{l.posts.length} páginas</span>
                   <span className="badge">{formatLabel(l.first.postType)}</span>
                   <span className={`badge ${st}`}>{statusLabel(st)}</span>

@@ -2,23 +2,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Search, Users, X } from "lucide-react";
 import { addPagesInOrder, selectionOrder, togglePageSelection } from "@/lib/page-order";
+import FacebookIcon from "@/components/FacebookIcon";
 
 type Page = { id: number; name: string; category?: string; accountId?: number | null; active?: boolean };
 type Group = { id: number; name: string; pageIds: number[] };
 type Account = { id: number; name?: string; label?: string };
-
-// Quadradinho azul com o "f" do Facebook. O lucide
-// atual não traz mais o ícone da marca, então o "f" é um SVG inline
-// (contorno clássico do feather icons, preenchido de branco).
-function FacebookGlyph() {
-  return (
-    <span className="pp-fb" aria-hidden>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="#fff" aria-hidden>
-        <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-      </svg>
-    </span>
-  );
-}
 
 // Seletor de páginas em MODAL: título
 // "Selecionar Páginas (selecionadas/total)", busca, links
@@ -165,7 +153,7 @@ export default function PagePicker({
                     <span className={`pp-check${checked ? " on" : ""}`} aria-hidden>
                       {checked && <Check size={14} strokeWidth={3.5} />}
                     </span>
-                    <FacebookGlyph />
+                    <FacebookIcon size={32} />
                     <span className="pp-meta">
                       {via && <span className="pp-via">via {via}</span>}
                       <span className="pp-name">{p.name}</span>

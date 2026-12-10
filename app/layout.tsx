@@ -1,7 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import Shell from "@/components/Shell";
 import PwaRegister from "@/components/PwaRegister";
+
+// Fonte do painel: geométrica, encorpada — títulos e números nos pesos
+// fortes (700/800), texto corrido em 400/500/600.
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Publix",
@@ -29,7 +39,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#4f39f6" },
+    { media: "(prefers-color-scheme: light)", color: "#625fff" },
     { media: "(prefers-color-scheme: dark)", color: "#1b1633" },
   ],
 };
@@ -39,7 +49,7 @@ const themeInit = "try{var t=localStorage.getItem('publix-theme');if(t==='dark')
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" suppressHydrationWarning className={inter.variable}>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <Shell>{children}</Shell>
