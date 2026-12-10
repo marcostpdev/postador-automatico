@@ -31,7 +31,10 @@ function traduzErro(e: any): MetaError {
     return err;
   }
   if (code === 200 || code === 10) {
-    const err = new MetaError("Sem permissão para esta ação. Confira as permissões do token (pages_manage_posts, pages_read_engagement).", code);
+    // Inclui a mensagem ORIGINAL da Meta: é ela que diz qual permissão
+    // falta de verdade (ex.: "(#200) Requires pages_manage_engagement
+    // permission"). Sem isso o diagnóstico vira chute.
+    const err = new MetaError(`Sem permissão para esta ação. A Meta respondeu: ${msg}`, code);
     err.translated = true;
     return err;
   }
