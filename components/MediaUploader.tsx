@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Image as ImageIcon, Plus, X } from "lucide-react";
+import { ChevronDown, Image as ImageIcon, Plus, Upload, X } from "lucide-react";
 import { api } from "@/components/api";
 import { uploadMediaFile } from "@/components/upload";
 import {
@@ -51,6 +51,7 @@ export default function MediaUploader({
   const [blobOn, setBlobOn] = useState<boolean | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [singleUrl, setSingleUrl] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const itemsRef = useRef<Item[]>([]);
@@ -224,9 +225,6 @@ export default function MediaUploader({
               )}
             </div>
           </div>
-          <p className="helptext" style={{ marginTop: 6 }}>
-            Toque em + Foto para escolher da galeria do celular (1 a {max} fotos/vídeos, até {MAX_FILE_MB} MB cada). A primeira mídia é a capa.
-          </p>
           {items.filter((i) => i.status === "erro").map((it) => (
             <div key={`err-${it.id}`} className="row" style={{ marginBottom: 8 }}>
               <span className="sub" style={{ margin: 0 }}>{it.name}: {it.error || "falha no envio"}</span>
@@ -235,8 +233,34 @@ export default function MediaUploader({
           ))}
         </>
       ) : (
+        <>
+        <div className="comment-upload-compact">
+          <button
+            type="button"
+            className="comment-upload-box"
+            disabled={blobOn === null}
+            title="Arraste os arquivos aqui ou clique para fazer upload"
+            aria-label="Anexar imagem ao comentário"
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
+          >
+            <Upload size={26} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="comment-upload-toggle"
+            aria-expanded={uploadOpen}
+            aria-label="Mostrar opções de upload do comentário"
+            onClick={() => setUploadOpen((o) => !o)}
+          >
+            <ChevronDown size={14} aria-hidden />
+          </button>
+        </div>
+        {uploadOpen && (
         <div
-          className={`dropzone${drag ? " dragover" : ""}`}
+          className={`dropzone comment-dropzone${drag ? " dragover" : ""}`}
           role="button"
           tabIndex={0}
           onClick={() => fileRef.current?.click()}
@@ -258,6 +282,8 @@ export default function MediaUploader({
             Escolher da galeria do celular
           </button>
         </div>
+        )}
+        </>
       )}
       {err && <div className="alert erro">{err}</div>}
       {singleMode && items.length > 0 && (
@@ -283,15 +309,15 @@ export default function MediaUploader({
         </div>
       )}
       {showUrlField && (
-        <>
-          <label>Links de mídia — uma URL por linha</label>
+        <details className="media-urls">
+          <summary>Links de mídia — uma URL por linha</summary>
           <textarea
             rows={3}
             value={urlText}
             onChange={(e) => { setUrlText(e.target.value); emit(itemsRef.current, e.target.value); }}
             placeholder={"https://…/foto1.jpg\nhttps://…/foto2.jpg"}
           />
-        </>
+        </details>
       )}
     </div>
   );

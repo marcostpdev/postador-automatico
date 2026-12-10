@@ -437,3 +437,182 @@ button,input,select,textarea{touch-action:manipulation}
 [data-theme="dark"] .republish-title{color:#a5a3ff}
 .ag-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
 .ag-actions .btn{padding:15px 12px;font-size:16px;font-weight:700;border-radius:12px;text-align:center}
+
+/* ===== Agendar Post: fidelidade aos prints (tamanho, fonte, organização) =====
+   Medido nos prints de celular (1080px ÷ 2,62 ≈ CSS px): campos com fonte
+   de 17px, rótulos maiúsculos de 13px bem espaçados, card com respiro
+   interno largo, abas altas com texto em duas linhas e mídia pequena. */
+.ag-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.ag-head h1{font-size:27px;font-weight:800;letter-spacing:-.01em;margin:0;white-space:nowrap}
+.ag-head-btns{display:flex;gap:8px}
+.ag-model-btn{background:var(--card2);border:1px solid var(--border);color:var(--muted);border-radius:12px;padding:8px 14px;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;white-space:nowrap}
+.agendar-page .tabs{display:grid;grid-template-columns:.82fr 1fr .78fr 1.4fr;gap:4px;border-radius:18px;padding:6px;margin-bottom:18px;overflow:visible}
+.agendar-page .tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:66px;border-radius:14px;padding:8px 4px;font-size:16.5px;font-weight:600;line-height:1.28;text-align:center;white-space:normal}
+.agendar-page .tab.active{background:#2a1458;color:#a78bfa}
+[data-theme="dark"] .agendar-page .tabs{background:#14141b}
+[data-theme="dark"] .agendar-page .tab{color:#8e8e9a}
+[data-theme="dark"] .agendar-page .tab.active{background:#2a1458;color:#a78bfa}
+.agendar-card{border-radius:22px;padding:24px 26px}
+[data-theme="dark"] .agendar-card{background:#0b0b10;border-color:#23232c}
+.ag-label{display:block;font-size:13px;font-weight:700;letter-spacing:.13em;color:#8e8e9a;margin:0 0 9px}
+.agendar .pagepicker{border-radius:16px;margin:0 0 20px}
+[data-theme="dark"] .agendar .pagepicker{background:#16161d;border-color:#2b2b35}
+.pagepicker-head{font-size:17px;padding:15px 16px}
+.agendar input,.agendar select,.agendar textarea{font-size:17px;padding:13px 16px;border-radius:16px;margin:0 0 20px;line-height:1.4}
+[data-theme="dark"] .agendar input,[data-theme="dark"] .agendar select,[data-theme="dark"] .agendar textarea{background:#16161d;border-color:#2b2b35}
+.agendar textarea{padding:15px 16px}
+.ag-link-label{display:flex;align-items:flex-start;gap:26px;line-height:1.55}
+.ag-link-label svg{margin-top:3px;flex:none}
+.ag-link-label .ag-label-soft{letter-spacing:.02em;font-weight:600}
+.link-warning{font-size:15.5px;line-height:1.4;margin:-10px 0 18px}
+.media-head{flex-wrap:nowrap;gap:10px;margin:4px 0 12px}
+.media-head .ag-label{margin:0;white-space:nowrap}
+.media-count{font-size:11.5px;padding:4px 11px;white-space:nowrap}
+.media-clear{font-size:15px;white-space:nowrap;padding:0}
+.media-box{border-radius:18px;padding:14px}
+[data-theme="dark"] .media-box{background:#0d0d12;border-color:#23232c}
+.media-grid{grid-template-columns:repeat(auto-fill,96px);gap:14px}
+@media(max-width:560px){.media-grid{grid-template-columns:96px 96px}}
+.media-tile,.media-add{width:96px;height:96px;aspect-ratio:auto;border-radius:12px}
+.media-cover-badge{top:7px;left:7px;font-size:12.5px;padding:3px 8px;border-radius:7px}
+.media-remove{top:7px;right:7px;width:26px;height:26px;border-radius:7px}
+.media-add{font-size:14px;gap:4px}
+.media-urls{margin-top:12px}
+.media-urls summary{color:var(--muted);font-size:13.5px;font-weight:600;cursor:pointer;padding:4px 0}
+.media-urls textarea{margin-top:8px}
+.captionarea{min-height:128px;border-radius:16px 16px 0 0 !important;line-height:1.5}
+.captionbar{min-height:48px;padding:4px 16px;margin:0 0 22px;border-radius:0 0 16px 16px;gap:18px;flex-wrap:nowrap}
+[data-theme="dark"] .captionbar{background:#16161d;border-color:#2b2b35}
+.caption-icon-btn{display:inline-flex;align-items:center;justify-content:center;background:none;border:0;color:#9a9aa8;cursor:pointer;padding:6px 2px;font-family:inherit}
+.caption-text-btn{background:none;border:0;color:#9a9aa8;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;padding:6px 0}
+.charcount{font-size:14px;color:#8e8e9a}
+.comment-head{align-items:flex-start;margin-top:4px}
+.ag-comment-title{font-size:19px;font-weight:600;color:var(--text);letter-spacing:0;text-transform:none;line-height:1.3}
+.ag-comment-soft{display:block;font-size:15px;font-weight:500;color:#8e8e9a;margin-top:2px}
+.comment-head-actions{display:flex;align-items:center;gap:16px;padding-top:2px}
+.expand-link{font-size:15px}
+.comment-modes{border-radius:14px;padding:5px;margin:14px 0 14px}
+.comment-modes button{font-size:15.5px;padding:11px 4px;border-radius:10px;line-height:1.3}
+[data-theme="dark"] .comment-modes{background:#1a1a22}
+[data-theme="dark"] .comment-modes button{color:#8e8e9a}
+[data-theme="dark"] .comment-modes button.active{background:#0d0d12;color:#7c6cff}
+.comment-row{display:flex;gap:14px;align-items:stretch}
+.comment-row .comment-textarea{flex:1;min-width:0;min-height:104px;margin:0}
+.comment-upload-compact{position:relative;flex:none}
+.comment-upload-box{width:88px;height:104px;border:1px solid var(--border);border-radius:16px;background:var(--card2);color:#9a9aa8;display:flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit}
+[data-theme="dark"] .comment-upload-box{background:#16161d;border-color:#2b2b35}
+.comment-upload-box:disabled{opacity:.55;cursor:not-allowed}
+.comment-upload-toggle{position:absolute;right:5px;bottom:5px;width:22px;height:22px;border:0;border-radius:7px;background:rgba(124,92,255,.18);color:#a78bfa;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.comment-dropzone{margin-top:14px}
+.comment-upload-row{display:flex;justify-content:flex-end;margin-top:12px}
+.comment-delete-strip{min-height:50px;border-radius:14px;padding:6px 16px;margin:16px 0 14px}
+.comment-delete-label{font-size:16px}
+.comment-delete-strip select{margin:0;padding:8px 4px;font-size:14.5px;background:transparent;border:0;text-align:right}
+[data-theme="dark"] .comment-delete-strip select{background:transparent}
+.comment-delay-box{border-radius:14px;padding:12px 16px;margin:0 0 8px;flex-wrap:nowrap}
+.comment-delay-label{font-size:16px;white-space:nowrap}
+.comment-delay-box input{width:76px;height:42px;margin:0;padding:8px;font-size:16px;border-radius:12px}
+.comment-delay-unit{font-size:13px;width:54px;line-height:1.3}
+.second-comment-btn{width:auto;background:none;border:0;color:#7c6cff;font-size:16px;font-weight:600;text-align:left;padding:8px 0;margin-top:2px}
+[data-theme="dark"] .second-comment-btn{background:none;color:#7c6cff}
+.options-card{margin-top:18px}
+[data-theme="dark"] .options-card{background:#100e24;border-color:rgba(124,92,255,.35)}
+.options-card h2{font-size:20px;font-weight:700}
+.options-card .check{font-size:16.5px;font-weight:500;color:var(--text);gap:14px;margin:10px 0}
+.switch{width:42px;height:24px}
+.switch .track:before{width:18px;height:18px;top:2px;left:2px}
+.switch input:checked + .track:before{transform:translateX(18px)}
+.schedule-input{height:54px}
+.options-card .helptext{font-size:13.5px;line-height:1.55;margin:6px 0 14px}
+.interval-group{font-size:12.5px;letter-spacing:.09em;margin:14px 0 9px}
+.interval-chips{gap:8px}
+.interval-chip{min-height:38px;padding:7px 17px;font-size:15.5px}
+.interval-box .row input{width:64px !important;height:42px;padding:8px 12px;font-size:16px;border-radius:12px;margin:0}
+.delete-post-row select{height:50px;font-size:16px}
+.republish-card{border-radius:16px;padding:18px 16px 16px}
+.republish-badge{font-size:11px;padding:3px 11px}
+.republish-title{font-size:15px;letter-spacing:.05em}
+.clear-all-btn{background:none;border:0;color:var(--muted);font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;padding:6px 0}
+.ag-actions{gap:12px;margin-top:10px}
+.ag-actions .btn{min-height:56px;padding:14px 12px;font-size:16.5px;font-weight:700;border-radius:14px}
+/* Modal Selecionar Páginas nas medidas do print */
+.pp-sheet{border-radius:22px 22px 0 0}
+@media(min-width:641px){.pp-sheet{border-radius:20px}}
+.pp-head{padding:18px 18px 4px}
+.pp-title{font-size:21px;font-weight:800}
+.pp-sub{font-size:14.5px;margin-top:3px}
+.pp-close{width:34px;height:34px}
+.pp-search{margin:12px 18px 0}
+.pp-search input{height:46px;padding:10px 14px 10px 40px;font-size:15.5px;border-radius:14px}
+.pp-search-icon{left:13px}
+.pp-links{padding:12px 18px 4px}
+.pp-link{font-size:15px}
+.pp-list{padding:4px 18px 10px}
+.pp-row{gap:12px;padding:10px 0}
+.pp-check{width:22px;height:22px;border-radius:6px}
+.pp-via{font-size:13px}
+.pp-name{font-size:16px;font-weight:700}
+.pp-badge{width:28px;height:28px;font-size:14px}
+.pp-foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.pp-done{min-height:52px;font-size:16.5px;border-radius:14px;padding:13px 14px}
+@media(max-width:820px){
+  .main{padding:16px 17px 24px}
+  .agendar-card{padding:22px 26px}
+  .options-card{margin-inline:8px;padding:20px 18px}
+  .ag-head h1{font-size:25px}
+  .ag-model-btn{padding:7px 12px;font-size:13.5px}
+  .preview{display:none}
+  .topbar{padding:9px 12px}
+}
+@media(max-width:380px){
+  .agendar-card{padding:20px 18px}
+  .options-card{margin-inline:0}
+  .ag-head h1{font-size:22px}
+  .agendar-page .tab{font-size:15px}
+}
+/* Correções de largura da comparação visual: nada pode estourar o celular */
+.cols2>*{min-width:0}
+.agendar-page,.agendar-card,.options-card{max-width:100%}
+.agendar input,.agendar select,.agendar textarea{max-width:100%}
+.ag-head{flex-wrap:wrap}
+.media-clear{width:66px;text-align:right;line-height:1.3;white-space:normal}
+.comment-modes button{min-width:0}
+.options-head{min-width:0}
+.options-head .ag-label{white-space:nowrap}
+.expand-link{white-space:nowrap;font-size:14.5px}
+.comment-delay-unit{width:58px;font-size:12.5px}
+.comment-delete-strip select{min-width:0}
+@media(max-width:820px){
+  .ag-label{letter-spacing:.1em}
+  .media-head .ag-label{font-size:12.5px}
+}
+/* Ajustes finos da segunda comparação */
+.pp-search input{margin:0}
+.pp-sub{font-size:13.5px;white-space:nowrap}
+.comment-delay-box{gap:9px}
+.comment-delay-label{font-size:15px}
+.comment-delay-box input{width:68px}
+.comment-delay-unit{width:52px;font-size:12px}
+.second-comment-btn{font-size:15px;white-space:nowrap}
+.comment-row .comment-textarea{min-height:112px;padding:12px 14px;line-height:1.38}
+.comment-upload-box{height:112px}
+.interval-chip{padding:7px 14px;font-size:15px}
+.ag-link-label .ag-label-soft{flex:none;width:124px}
+.comment-head-actions .caption-icon-btn{color:#9a9aa8}
+@media(max-width:820px){
+  .ag-head{flex-wrap:nowrap}
+  .ag-head h1{font-size:24px}
+  .ag-model-btn{padding:7px 11px;font-size:13px}
+  .ag-head-btns{gap:6px}
+}
+.ag-link-label{gap:18px}
+.ag-link-label .ag-label-soft{width:154px}
+@media(max-width:380px){
+  .ag-head{flex-wrap:wrap}
+  .media-head{gap:7px}
+  .media-head .ag-label{font-size:11.5px;letter-spacing:.05em}
+  .media-count{padding:3px 8px}
+  .media-clear{width:56px;font-size:13.5px}
+  .ag-link-label{gap:12px}
+  .ag-link-label .ag-label-soft{width:132px}
+}

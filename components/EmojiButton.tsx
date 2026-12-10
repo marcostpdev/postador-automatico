@@ -23,12 +23,13 @@ export function insertAtCursor(
 }
 
 export default function EmojiButton({
-  textareaRef, value, onChange, label = "😊 Emoji",
+  textareaRef, value, onChange, label = "😊 Emoji", className = "btn sec small",
 }: {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   value: string;
   onChange: (v: string) => void;
-  label?: string;
+  label?: React.ReactNode;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLSpanElement>(null);
@@ -54,7 +55,7 @@ export default function EmojiButton({
 
   return (
     <span ref={wrapRef} style={{ position: "relative", display: "inline-block" }}>
-      <button type="button" className="btn sec small" onClick={() => setOpen((o) => !o)}>{label}</button>
+      <button type="button" className={className} aria-label="Inserir emoji" onClick={() => setOpen((o) => !o)}>{label}</button>
       {open && (
         <div className="emojipop" style={{ top: "calc(100% + 6px)", left: 0 }}>
           {EMOJIS.map((e) => (

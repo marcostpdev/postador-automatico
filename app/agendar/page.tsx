@@ -14,7 +14,7 @@ import {
 } from "@/lib/agendar-prefs";
 import {
   BarChart3, CalendarClock, Clock3, Expand, Hash, Link2, PanelRightClose,
-  Repeat2, Settings2, Trash2,
+  Repeat2, Settings2, Smile, Trash2,
 } from "lucide-react";
 
 // ---------- helpers ----------
@@ -142,7 +142,7 @@ function IntervalChips({ value, onChange }: { value: number; onChange: (seconds:
 
 // "Deletar às" do 1º comentário: prazo depois que o comentário sair.
 const COMMENT_DELETE_OPTIONS: [string, string][] = [
-  ["", "Não deletar o comentário"],
+  ["", "Não deletar"],
   ["15", "15 min depois"], ["30", "30 min depois"], ["60", "1 h depois"],
   ["120", "2 h depois"], ["360", "6 h depois"], ["720", "12 h depois"],
   ["1440", "1 dia depois"], ["2880", "2 dias depois"], ["4320", "3 dias depois"],
@@ -454,8 +454,10 @@ function SinglePost({
           <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
           <FormatSeg value={postType} onChange={setPostType} />
 
-          <label className="ag-label ag-label-icon" style={{ marginTop: 4 }}>
-            <Link2 size={15} aria-hidden /> COMPARTILHAR LINK <span className="ag-label-soft">(Opcional — apenas Facebook)</span>
+          <label className="ag-label ag-link-label">
+            <Link2 size={15} aria-hidden />
+            <span>COMPARTILHAR<br />LINK</span>
+            <span className="ag-label-soft">(Opcional — apenas Facebook)</span>
           </label>
           <input
             value={link}
@@ -503,24 +505,28 @@ function SinglePost({
             onChange={(e) => setMessage(e.target.value)}
           />
           <div className="captionbar">
-            <EmojiButton textareaRef={msgRef} value={message} onChange={setMessage} label="😊" />
-            <button type="button" className="btn sec small" title="Inserir #" onClick={() => insertInMessage("#")}><Hash size={15} aria-hidden /></button>
-            <button type="button" className="btn sec small" onClick={() => insertInMessage("[Olá|Oi]", true)}>Spintax</button>
-            <button type="button" className="btn sec small" onClick={() => insertInMessage("{nome}")}>{"{Nome}"}</button>
+            <EmojiButton textareaRef={msgRef} value={message} onChange={setMessage} label={<Smile size={23} aria-hidden />} className="caption-icon-btn" />
+            <button type="button" className="caption-icon-btn" title="Inserir #" aria-label="Inserir #" onClick={() => insertInMessage("#")}><Hash size={22} aria-hidden /></button>
+            {expanded && (
+              <>
+                <button type="button" className="caption-text-btn" onClick={() => insertInMessage("[Olá|Oi]", true)}>Spintax</button>
+                <button type="button" className="caption-text-btn" onClick={() => insertInMessage("{nome}")}>{"{Nome}"}</button>
+              </>
+            )}
             <span className="spacer" />
             <span className="charcount">{message.length} caractere{message.length === 1 ? "" : "s"}</span>
           </div>
 
-          <div className="options-head" style={{ marginTop: 16 }}>
-            <label className="ag-label" style={{ margin: 0 }}>
-              Primeiro Comentário <span className="ag-label-soft">(Opcional)</span>
+          <div className="options-head comment-head">
+            <label className="ag-comment-title">
+              Primeiro Comentário <span className="ag-comment-soft">(Opcional)</span>
             </label>
-            <span className="row" style={{ gap: 12 }}>
+            <span className="comment-head-actions">
               <button type="button" className="expand-link" onClick={() => setFcExpanded((x) => !x)}>
-                <Expand size={14} aria-hidden /> {fcExpanded ? "Recolher" : "Expandir"}
+                <Expand size={15} aria-hidden /> {fcExpanded ? "Recolher" : "Expandir"}
               </button>
               {commentMode === "mesmo" && (
-                <EmojiButton textareaRef={fcRef} value={firstComment} onChange={setFirstComment} label="😊" />
+                <EmojiButton textareaRef={fcRef} value={firstComment} onChange={setFirstComment} label={<Smile size={23} aria-hidden />} className="caption-icon-btn" />
               )}
             </span>
           </div>
@@ -531,13 +537,24 @@ function SinglePost({
           </div>
 
           {commentMode === "mesmo" && (
-            <textarea
-              ref={fcRef}
-              rows={fcExpanded ? 8 : 3}
-              placeholder="Adicione hashtags ou um comentário fixado..."
-              value={firstComment}
-              onChange={(e) => setFirstComment(e.target.value)}
-            />
+            <div className="comment-row">
+              <textarea
+                ref={fcRef}
+                className="comment-textarea"
+                rows={fcExpanded ? 8 : 3}
+                placeholder="Adicione hashtags ou um comentário fixado..."
+                value={firstComment}
+                onChange={(e) => setFirstComment(e.target.value)}
+              />
+              <MediaUploader
+                key={`fcimg-${mediaKey}`}
+                value={firstCommentImage}
+                onChange={setFirstCommentImage}
+                max={1}
+                showUrlField={false}
+                onBusyChange={setCommentBusy}
+              />
+            </div>
           )}
           {commentMode === "variar" && (
             <div>
@@ -583,15 +600,18 @@ function SinglePost({
             </div>
           )}
 
-          <label className="ag-label" style={{ marginTop: 12, display: "block" }}>Anexar imagem ao comentário (Apenas Facebook)</label>
-          <MediaUploader
-            key={`fcimg-${mediaKey}`}
-            value={firstCommentImage}
-            onChange={setFirstCommentImage}
-            max={1}
-            showUrlField={false}
-            onBusyChange={setCommentBusy}
-          />
+          {commentMode !== "mesmo" && (
+            <div className="comment-upload-row">
+              <MediaUploader
+                key={`fcimg-${mediaKey}`}
+                value={firstCommentImage}
+                onChange={setFirstCommentImage}
+                max={1}
+                showUrlField={false}
+                onBusyChange={setCommentBusy}
+              />
+            </div>
+          )}
 
           <div className="comment-delete-strip">
             <span className="comment-delete-label"><Trash2 size={16} aria-hidden /> Deletar às:</span>
@@ -748,11 +768,11 @@ function SinglePost({
         </div>
 
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" className="btn sec small" onClick={resetAll}>Limpar tudo</button>
+          <button type="button" className="clear-all-btn" onClick={resetAll}>Limpar tudo</button>
         </div>
         <div className="ag-actions">
           <button type="button" className="btn green" disabled={busy || uploading || !sel.length} onClick={() => submit(true)}>
-            {busy ? (busyMode === "now" ? "Publicando…" : "Aguarde…") : "⚡ Publicar Agora"}
+            {busy ? (busyMode === "now" ? "Publicando…" : "Aguarde…") : "Publicar Agora"}
           </button>
           <button
             type="button" className="btn"
@@ -1108,18 +1128,18 @@ function AgendarInner() {
 
   return (
     <div className="agendar-page">
-      <div className="row" style={{ justifyContent: "space-between" }}>
+      <div className="ag-head">
         <h1>Agendar Post</h1>
-        <div className="row">
-          <button type="button" className="btn sec small" onClick={openTemplates}>Modelos</button>
-          <button type="button" className="btn sec small" onClick={saveTemplate}>Salvar modelo</button>
+        <div className="ag-head-btns">
+          <button type="button" className="ag-model-btn" onClick={openTemplates}>Modelos</button>
+          <button type="button" className="ag-model-btn" onClick={saveTemplate}>Salvar modelo</button>
         </div>
       </div>
       <div className="tabs">
-        <button type="button" className={`tab${tab === "unico" ? " active" : ""}`} onClick={() => setTab("unico")}>Post Único</button>
-        <button type="button" className={`tab${tab === "lote" ? " active" : ""}`} onClick={() => setTab("lote")}>Em Lote</button>
-        <button type="button" className={`tab${tab === "csv" ? " active" : ""}`} onClick={() => setTab("csv")}><BarChart3 size={16} aria-hidden /> Via CSV</button>
-        <button type="button" className={`tab${tab === "compartilhar" ? " active" : ""}`} onClick={() => setTab("compartilhar")}><Link2 size={16} aria-hidden /> Compartilhar</button>
+        <button type="button" className={`tab${tab === "unico" ? " active" : ""}`} onClick={() => setTab("unico")}><span>Post<br />Único</span></button>
+        <button type="button" className={`tab${tab === "lote" ? " active" : ""}`} onClick={() => setTab("lote")}><span>Em Lote</span></button>
+        <button type="button" className={`tab${tab === "csv" ? " active" : ""}`} onClick={() => setTab("csv")}><BarChart3 size={19} aria-hidden /><span>Via<br />CSV</span></button>
+        <button type="button" className={`tab${tab === "compartilhar" ? " active" : ""}`} onClick={() => setTab("compartilhar")}><Link2 size={19} aria-hidden /><span>Compartilhar</span></button>
       </div>
 
       {tab === "unico" && <SinglePost pages={pages} groups={groups} accounts={accounts} applyTpl={applyTpl} onStateChange={onSingleState} initialDate={initialDate} />}
