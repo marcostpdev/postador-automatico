@@ -455,8 +455,8 @@ function SinglePost({
           <FormatSeg value={postType} onChange={setPostType} />
 
           <label className="ag-label ag-link-label">
-            <Link2 size={15} aria-hidden />
-            <span>COMPARTILHAR<br />LINK</span>
+            <Link2 size={14} aria-hidden />
+            <span>COMPARTILHAR LINK</span>
             <span className="ag-label-soft">(Opcional — apenas Facebook)</span>
           </label>
           <input
@@ -697,11 +697,12 @@ function SinglePost({
               <option value="exata">Definir data e hora exata</option>
             </select>
             <select
-              value={delPrazo}
+              value={delMode === "prazo" ? delPrazo : ""}
               onChange={(e) => setDelPrazo(e.target.value)}
               disabled={delMode !== "prazo"}
               aria-label="Prazo para excluir o post"
             >
+              <option value="" disabled hidden></option>
               {DELETE_PRAZO_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </div>
