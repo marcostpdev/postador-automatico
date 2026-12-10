@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import {
   BookOpen, Bot, CalendarDays, ChartColumn, ChevronRight, Flag, Inbox,
   LayoutGrid, Link, LogOut, Settings, Smartphone, Send, SquarePen,
-  ListVideo, Users, type LucideIcon,
+  ListVideo, Users, X, type LucideIcon,
 } from "lucide-react";
 import TopBar from "@/components/TopBar";
 
@@ -49,6 +49,21 @@ const GROUPS: { title: string; links: [string, string, LucideIcon][] }[] = [
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [ready, setReady] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Gaveta mobile: fecha ao trocar de página, no Esc e trava a rolagem do fundo.
+  useEffect(() => { setDrawerOpen(false); }, [path]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawerOpen(false); };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [drawerOpen]);
   // Rotas públicas (sem login e sem menu): login, link na bio e as páginas
   // institucionais exigidas pela Meta (privacidade, termos, exclusão de dados).
   const bare = path.startsWith("/login") || path.startsWith("/minhabio")
@@ -67,7 +82,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   if (!ready) return <div style={{ padding: 40 }}>Carregando…</div>;
   return (
     <div className="shell">
-      <aside className="sidebar">
+      {drawerOpen && <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
+      <aside className={`sidebar${drawerOpen ? " open" : ""}`}>
+        <button className="drawer-close" type="button" aria-label="Fechar menu" onClick={() => setDrawerOpen(false)}>
+          <X size={20} />
+        </button>
         <div className="logo">
           <span className="logo-tile"><Send size={19} /></span>
           <span className="logo-text">Publix<small>Suas publicações no automático.</small></span>
@@ -107,7 +126,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <div className="content">
-        <TopBar />
+        <TopBar onMenu={() => setDrawerOpen(true)} />
         <main className="main">{children}</main>
       </div>
     </div>

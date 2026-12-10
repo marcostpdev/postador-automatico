@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Image as ImageIcon } from "lucide-react";
 import { api } from "@/components/api";
 import { uploadMediaFile } from "@/components/upload";
 import {
@@ -196,7 +197,7 @@ export default function MediaUploader({
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); onPickFiles(e.dataTransfer.files); }}
       >
-        <div className="dz-icon" aria-hidden>🖼️</div>
+        <div className="dz-icon" aria-hidden><ImageIcon size={30} /></div>
         <div className="dz-title">Arraste os arquivos aqui ou clique para fazer upload</div>
         {singleMode ? (
           <div className="dz-sub">Selecione 1 foto para anexar ao comentário</div>

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellRing, Check, ChevronDown, Download, Globe, Moon, MoreVertical, Share, Sun, X } from "lucide-react";
+import { Bell, BellRing, Check, ChevronDown, Download, Globe, Menu, Moon, MoreVertical, Share, Sun, X } from "lucide-react";
 
 // Barra superior igual à do SocialSuite: Instalar app (PWA), Ativar avisos
 // (notificações do navegador), seletor PT (só PT-BR) e alternância de tema.
@@ -22,7 +22,7 @@ function detectIOS() {
     || (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
 }
 
-export default function TopBar() {
+export default function TopBar({ onMenu }: { onMenu?: () => void }) {
   const [installEvt, setInstallEvt] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -88,6 +88,11 @@ export default function TopBar() {
 
   return (
     <header className="topbar">
+      {onMenu && (
+        <button className="hambtn" onClick={onMenu} type="button" aria-label="Abrir menu">
+          <Menu size={22} />
+        </button>
+      )}
       {!installed && (
         <button className="topbtn install" onClick={install} type="button">
           <Download size={16} /> Instalar app
@@ -100,7 +105,7 @@ export default function TopBar() {
         title={notif === "denied" ? "As notificações estão bloqueadas nas configurações do navegador." : undefined}
       >
         {notif === "granted" ? <BellRing size={16} /> : <Bell size={16} />}
-        {notif === "granted" ? "Avisos ativos" : "Ativar avisos"}
+        <span className="topbtn-label">{notif === "granted" ? "Avisos ativos" : "Ativar avisos"}</span>
       </button>
       <div className="langwrap" ref={langRef}>
         <button className="topbtn lang" onClick={() => setLangOpen((v) => !v)} type="button" aria-haspopup="true" aria-expanded={langOpen}>
