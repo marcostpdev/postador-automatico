@@ -752,11 +752,9 @@ function SinglePost({
           )}
 
           <Toggle checked={keep} onChange={toggleKeep} label="Manter legenda e comentário" />
-          <p className="helptext">Ligado: a legenda e o 1º comentário continuam preenchidos após publicar/agendar (só o F5 zera).</p>
 
           <label className="ag-label ag-label-icon" style={{ marginTop: 12 }}><Timer size={14} color="#2dd4bf" aria-hidden /> INTERVALO ENTRE PÁGINAS</label>
           <IntervalChips value={pageInterval} onChange={setPageInterval} />
-          <p className="helptext">Com várias páginas, a 1ª sai no horário escolhido e as demais são escalonadas por este intervalo, na ordem de seleção. No &quot;Publicar Agora&quot;, a 1ª sai na hora e as demais ficam agendadas pelo intervalo.</p>
 
           <label className="ag-label ag-label-icon" style={{ marginTop: 12 }}><Trash2 size={14} color="#fb7185" aria-hidden /> EXCLUIR POST</label>
           <div className="delete-post-row">
