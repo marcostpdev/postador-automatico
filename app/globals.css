@@ -48,6 +48,10 @@ a{color:var(--accent)}
 .logoutbtn:hover{background:rgba(255,255,255,.16);color:#fff}
 /* Barra superior do conteúdo, igual à foto: botões à direita. */
 .topbar{position:sticky;top:0;z-index:40;background:var(--card);border-bottom:1px solid var(--border);display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:10px 26px;flex-wrap:wrap}
+/* Faixa âmbar da pausa global das publicações (visível em todo o painel). */
+.paused-banner{background:rgba(245,158,11,.16);color:#b45309;border-bottom:1px solid #f59e0b;padding:9px 26px;font-size:14px;font-weight:600}
+.paused-banner a{color:inherit;text-decoration:underline}
+[data-theme="dark"] .paused-banner{color:#fbbf24}
 .topbtn{display:inline-flex;align-items:center;gap:7px;border-radius:9px;padding:8px 14px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;border:1px solid transparent}
 .topbtn.install{background:#efeeff;color:#625fff;border-color:#ddd6fe}
 .topbtn.install:hover{background:#e3e1ff}

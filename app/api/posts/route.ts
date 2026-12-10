@@ -244,13 +244,13 @@ export async function POST(req: Request) {
   // pending: está agendado para o seu horário (scheduledLater). O resumo
   // abaixo diz exatamente isso ao usuário. Se a publicação imediata
   // explodir por inteiro, os posts seguem na fila para o robô.
-  let publishNowSummary: { published: number; failed: number; pending: number; scheduledLater: number } | null = null;
+  let publishNowSummary: { published: number; failed: number; pending: number; scheduledLater: number; paused?: boolean } | null = null;
   if (publishNow && baseCount) {
     const scheduledLater = baseCount - immediateIds.length;
     if (immediateIds.length) {
       try {
         const r = await publishPostsNow(immediateIds, { budgetMs: 45_000 });
-        publishNowSummary = { published: r.published, failed: r.failed, pending: r.pending, scheduledLater };
+        publishNowSummary = { published: r.published, failed: r.failed, pending: r.pending, scheduledLater, paused: r.paused };
       } catch {
         publishNowSummary = { published: 0, failed: 0, pending: immediateIds.length, scheduledLater };
       }

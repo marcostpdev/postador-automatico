@@ -1,5 +1,6 @@
 import { requireAuth } from "@/lib/auth";
 import { getSetting, setSetting, getMetaCredentials, getMetaLoginConfigId } from "@/lib/settings";
+import { getPublicationsPaused, setPublicationsPaused, countOverduePosts } from "@/lib/publications";
 import { MetaClient } from "@/lib/meta";
 
 export async function GET(req: Request) {
@@ -34,6 +35,8 @@ export async function GET(req: Request) {
     cronSecret,
     cronSecretSet: !!cronSecret,
     lastRobotRun,
+    publicationsPaused: await getPublicationsPaused(),
+    overdueCount: await countOverduePosts(),
   });
 }
 
@@ -52,6 +55,8 @@ export async function POST(req: Request) {
   // voltando ao fluxo clássico com scope). Não é segredo, não passa pela
   // validação de credenciais abaixo.
   if (body.loginConfigId !== undefined) await setSetting("meta_login_config_id", String(body.loginConfigId).trim());
+  // Pausa global das publicações: liga/desliga sem tocar nas credenciais.
+  if (body.publicationsPaused !== undefined) await setPublicationsPaused(!!body.publicationsPaused);
   if (appId || appSecret) {
     const current = await getMetaCredentials();
     const idFinal = appId || current.appId;

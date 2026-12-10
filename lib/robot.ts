@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { MetaClient } from "./meta";
+import { getPublicationsPaused } from "./publications";
 import { planNextRepeat } from "./schedule";
 import { renderPostText } from "./text";
 
@@ -123,6 +124,8 @@ export type PublishNowResult = {
   // fila): continuam "agendado" e vencidos/agendados para o robô publicar.
   pending: number;
   comments: number;
+  // true quando nada saiu porque as publicações estão PAUSADAS no painel.
+  paused: boolean;
   details: string[];
 };
 
@@ -138,8 +141,16 @@ export async function publishPostsNow(
   ids: number[],
   opts: { meta?: MetaClient; now?: Date; budgetMs?: number; nowMs?: () => number } = {}
 ): Promise<PublishNowResult> {
-  const out: PublishNowResult = { published: 0, failed: 0, pending: 0, comments: 0, details: [] };
+  const out: PublishNowResult = { published: 0, failed: 0, pending: 0, comments: 0, paused: false, details: [] };
   if (!ids.length) return out;
+  // Pausa global: com as publicações pausadas no painel, o "Publicar Agora"
+  // também segura — nada sai, nada é tocado, tudo fica pendente na fila.
+  if (await getPublicationsPaused()) {
+    out.paused = true;
+    out.pending = ids.length;
+    out.details.push("Publicações pausadas no painel: nada foi publicado.");
+    return out;
+  }
   const meta = opts.meta ?? new MetaClient();
   const now = opts.now ?? new Date();
   const nowMs = opts.nowMs ?? (() => Date.now());
@@ -184,21 +195,32 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
   const db = getDb();
   const result: RobotResult = { published: 0, failed: 0, comments: 0, secondComments: 0, repeats: 0, deleted: 0, details: [] };
 
+  // Pausa global das publicações: com a pausa ligada, posts vencidos NÃO
+  // são publicados nesta rodada (ficam na fila até o usuário retomar).
+  // Comentários pendentes, segundos comentários e exclusões programadas
+  // continuam — são de posts que já estão no ar.
+  const paused = await getPublicationsPaused();
+  if (paused) {
+    result.details.push("Publicações pausadas: posts vencidos não foram publicados nesta rodada.");
+  }
+
   // Tudo que está vencido entra, um post por página por vez (sem trava de
   // lote), do mais antigo para o mais novo — com o limite da rodada, o que
   // não couber sai na próxima execução (o cron roda a cada 1 min).
   // Desempate pelo id (ordem de criação): posts do mesmo lote com o MESMO
   // horário (ex.: todas as páginas na hora exata) saem na ordem de seleção
   // das páginas — o nº 1 primeiro — em vez de uma ordem qualquer do banco.
-  const due = await db
-    .select()
-    .from(schema.posts)
-    .where(and(eq(schema.posts.status, "agendado"), lte(schema.posts.scheduledAt, now)))
-    .orderBy(asc(schema.posts.scheduledAt), asc(schema.posts.id))
-    .limit(20);
+  if (!paused) {
+    const due = await db
+      .select()
+      .from(schema.posts)
+      .where(and(eq(schema.posts.status, "agendado"), lte(schema.posts.scheduledAt, now)))
+      .orderBy(asc(schema.posts.scheduledAt), asc(schema.posts.id))
+      .limit(20);
 
-  for (const post of due) {
-    await publishOnePost(db, post, meta, now, result);
+    for (const post of due) {
+      await publishOnePost(db, post, meta, now, result);
+    }
   }
 
   // Primeiros comentários pendentes: se a tentativa junto ao post falhou
@@ -297,6 +319,7 @@ export async function runRobot(meta = new MetaClient(), now = new Date()): Promi
       secondComments: result.secondComments,
       repeats: result.repeats,
       deleted: result.deleted,
+      paused,
     }));
   } catch { /* registro é melhor esforço */ }
 

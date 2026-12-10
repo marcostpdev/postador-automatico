@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, fmtDate } from "@/components/api";
 import FacebookIcon from "@/components/FacebookIcon";
+import PauseControls from "@/components/PauseControls";
 import { facebookPostUrl } from "@/lib/text";
 
 type Lote = { key: string; posts: any[]; first: any };
@@ -109,6 +110,7 @@ export default function Fila() {
     <div>
       <h1>Fila de Posts</h1>
       <p className="sub">Agendados, publicados e falhas. O robô publica os vencidos a cada 5 minutos.</p>
+      <PauseControls />
       {msg && <div className="alert aviso">{msg}</div>}
       <div className="tabs">
         {[["agendado", `Agendados (${counts.agendado})`], ["publicado", `Publicados (${counts.publicado})`], ["falha", `Falhas (${counts.falha})`]].map(([v, l]) => (

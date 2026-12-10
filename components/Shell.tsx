@@ -50,6 +50,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [ready, setReady] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pubPaused, setPubPaused] = useState(false);
 
   // Gaveta mobile: fecha ao trocar de página, no Esc e trava a rolagem do fundo.
   useEffect(() => { setDrawerOpen(false); }, [path]);
@@ -77,6 +78,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       setReady(true);
     }).catch(() => setReady(true));
   }, [bare]);
+
+  // Faixa de aviso da pausa global: confere o estado a cada troca de rota
+  // (ligar/desligar a pausa na Fila ou em Configurações reflete ao navegar).
+  useEffect(() => {
+    if (bare) { setPubPaused(false); return; }
+    fetch("/api/settings").then((r) => r.json()).then((d) => {
+      setPubPaused(!!d.publicationsPaused);
+    }).catch(() => {});
+  }, [bare, path]);
 
   if (bare) return <>{children}</>;
   if (!ready) return <div style={{ padding: 40 }}>Carregando…</div>;
@@ -127,6 +137,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="content">
         <TopBar onMenu={() => setDrawerOpen(true)} />
+        {pubPaused && (
+          <div className="paused-banner" role="status">
+            ⏸ Publicações pausadas — o robô não vai publicar até você retomar.{" "}
+            <a href="/fila">Gerenciar na Fila de Posts</a>
+          </div>
+        )}
         <main className="main">{children}</main>
       </div>
     </div>
