@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { TOAST_DURATION_MS, publishNowToastText, scheduledToastText } from "../lib/toast";
 
 describe("toast de confirmação", () => {
-  it("fica visível só ~1,5s", () => {
-    expect(TOAST_DURATION_MS).toBe(1500);
+  it("fica visível só 2s", () => {
+    expect(TOAST_DURATION_MS).toBe(2000);
   });
 
   it("texto do agendamento com a quantidade de posts", () => {

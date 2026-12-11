@@ -67,10 +67,17 @@ a{color:var(--accent)}
 .token-banner.expired{background:rgba(220,38,38,.14);color:#b91c1c;border-bottom-color:#dc2626}
 [data-theme="dark"] .token-banner.warning{color:#fbbf24}
 [data-theme="dark"] .token-banner.expired{color:#fca5a5}
-/* Toast de confirmação rápido (~1,5s): flutua no canto inferior, sem
-   bloquear a tela (pointer-events none) e some sozinho. */
-.publix-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200;pointer-events:none;background:#16a34a;color:#fff;font-size:15px;font-weight:700;padding:12px 20px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100vw - 32px);text-align:center;animation:publix-toast 1.5s ease forwards}
-@keyframes publix-toast{0%{opacity:0;transform:translate(-50%,14px)}12%{opacity:1;transform:translate(-50%,0)}82%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,10px)}}
+/* Toast de confirmação (2s): barra reta horizontal moderna, texto numa
+   linha só, vidro escuro com o degradê do Publix no check e na barrinha
+   de progresso. Flutua embaixo sem bloquear a tela e some sozinho. */
+.publix-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;pointer-events:none;display:flex;align-items:center;gap:11px;max-width:min(560px,calc(100vw - 32px));padding:11px 18px 14px;border-radius:14px;overflow:hidden;background:rgba(20,17,38,.88);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.16);box-shadow:0 16px 40px rgba(10,6,30,.45),0 2px 10px rgba(10,6,30,.3);color:#fff;font-size:15px;font-weight:700;letter-spacing:.1px;animation:publix-toast 2s ease forwards}
+.publix-toast-check{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#e12afb,#fe6e00);color:#fff;box-shadow:0 4px 14px rgba(225,42,251,.45)}
+.publix-toast-check svg{width:15px;height:15px}
+.publix-toast-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.publix-toast-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#e12afb,#fe6e00);transform-origin:left;animation:publix-toast-bar 2s linear forwards}
+@keyframes publix-toast{0%{opacity:0;transform:translate(-50%,16px)}10%{opacity:1;transform:translate(-50%,0)}86%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,10px)}}
+@keyframes publix-toast-bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.publix-toast,.publix-toast-bar{animation:none}.publix-toast-bar{display:none}}
 .topbtn{display:inline-flex;align-items:center;gap:7px;border-radius:9px;padding:8px 14px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;border:1px solid transparent}
 .topbtn.install{background:#efeeff;color:#625fff;border-color:#ddd6fe}
 .topbtn.install:hover{background:#e3e1ff}

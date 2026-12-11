@@ -28,9 +28,18 @@ export default function Toast() {
   }, []);
 
   if (!toast) return null;
+  // O check vira ícone no degradê do Publix; o texto vai limpo, numa
+  // linha reta só (o CSS corta com reticências se não couber).
+  const texto = toast.texto.replace(/^✅\s*/, "");
   return (
     <div key={toast.nonce} className="publix-toast" role="status" aria-live="polite">
-      {toast.texto}
+      <span className="publix-toast-check" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      </span>
+      <span className="publix-toast-text">{texto}</span>
+      <span className="publix-toast-bar" aria-hidden="true" />
     </div>
   );
 }

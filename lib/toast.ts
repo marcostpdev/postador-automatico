@@ -1,7 +1,7 @@
 // Toast de confirmação rápido do Agendar Post: aparece no sucesso e
-// some sozinho em ~1,5s, sem travar a tela nem o próximo agendamento.
+// some sozinho em 2s, sem travar a tela nem o próximo agendamento.
 // Agendar de novo em seguida substitui o toast anterior na hora.
-export const TOAST_DURATION_MS = 1500;
+export const TOAST_DURATION_MS = 2000;
 export const TOAST_EVENT = "publix:toast";
 
 export function scheduledToastText(created: number): string {
