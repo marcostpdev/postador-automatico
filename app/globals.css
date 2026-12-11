@@ -1014,3 +1014,55 @@ button,input,select,textarea{touch-action:manipulation}
 /* O # da legenda é branco no escuro e escuro no claro, sempre visível. */
 .caption-hash-btn{color:#232033}
 [data-theme="dark"] .caption-hash-btn{color:#fff}
+
+/* ===== Tela de senha do Publix =====
+   Identidade própria, escura e tecnológica, independente do tema do
+   painel: fundo quase preto com grade fina, brilhos nas cores da logo
+   (#e12afb → #fe6e00) e do roxo elétrico, logo em destaque e card de
+   vidro. Só visual — o fluxo de login não muda. */
+.login-screen{position:relative;min-height:100dvh;overflow:hidden;background:#07070d;color:#f2f0fc;display:flex;align-items:center;justify-content:center;padding:36px 18px 28px}
+.login-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(141,84,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(141,84,255,.09) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse 90% 75% at 50% 38%,#000 30%,transparent 78%);-webkit-mask-image:radial-gradient(ellipse 90% 75% at 50% 38%,#000 30%,transparent 78%)}
+.login-glow{position:absolute;border-radius:50%;filter:blur(90px);pointer-events:none}
+.login-glow-a{width:520px;height:520px;top:-220px;left:50%;transform:translateX(-78%);background:rgba(225,42,251,.34);animation:login-pulso 7s ease-in-out infinite}
+.login-glow-b{width:460px;height:460px;bottom:-240px;left:50%;transform:translateX(-8%);background:rgba(254,110,0,.26);animation:login-pulso 9s ease-in-out infinite reverse}
+@keyframes login-pulso{0%,100%{opacity:.75}50%{opacity:1}}
+.login-wrap{position:relative;z-index:1;width:min(440px,100%);display:flex;flex-direction:column;align-items:center;animation:login-sobe .55s ease both}
+@keyframes login-sobe{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.login-hero{display:flex;flex-direction:column;align-items:center;text-align:center}
+.login-logo{width:104px;height:104px;border-radius:26px;box-shadow:0 18px 50px rgba(225,42,251,.4),0 6px 18px rgba(254,110,0,.3);animation:login-flutua 5s ease-in-out infinite}
+@keyframes login-flutua{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.login-badge{display:inline-flex;align-items:center;gap:7px;margin-top:20px;padding:5px 13px;border-radius:999px;border:1px solid rgba(141,84,255,.45);background:rgba(98,95,255,.14);color:#c9c2ff;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.login-badge-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.55);animation:login-dot 1.8s ease-out infinite}
+@keyframes login-dot{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}100%{box-shadow:0 0 0 8px rgba(34,197,94,0)}}
+.login-title{margin:14px 0 0;font-size:52px;font-weight:800;line-height:1.05;letter-spacing:-.02em;background:linear-gradient(92deg,#fff 30%,#f0abfc 62%,#fdba74);-webkit-background-clip:text;background-clip:text;color:transparent}
+.login-slogan{margin:8px 0 0;font-size:17px;font-weight:600;color:rgba(242,240,252,.78)}
+.login-highlights{list-style:none;margin:22px 0 0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.login-highlights li{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.045);color:rgba(242,240,252,.88);font-size:13px;font-weight:600;backdrop-filter:blur(6px)}
+.login-highlights svg{color:#f0abfc;flex:none}
+.login-card{width:100%;margin-top:28px;padding:28px 26px 26px;border-radius:22px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(165deg,rgba(255,255,255,.075),rgba(255,255,255,.03));box-shadow:0 24px 60px rgba(0,0,0,.5);backdrop-filter:blur(14px)}
+.login-card-title{margin:0;font-size:21px;font-weight:800}
+.login-card-sub{margin:6px 0 20px;font-size:14px;color:rgba(242,240,252,.66)}
+.login-erro{border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:14px;font-weight:600;background:rgba(228,0,20,.14);border:1px solid rgba(248,113,113,.45);color:#fda4af;animation:login-tremer .35s ease}
+@keyframes login-tremer{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.login-label{display:block;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:rgba(242,240,252,.62);margin-bottom:8px}
+.login-field{position:relative;display:flex;align-items:center}
+.login-field-icon{position:absolute;left:14px;color:rgba(242,240,252,.45);pointer-events:none}
+.login-field input{width:100%;margin:0;padding:14px 48px 14px 42px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(7,7,13,.55);color:#fff;font-size:16px;font-family:inherit;outline:none;transition:border-color .18s,box-shadow .18s}
+.login-field input::placeholder{color:rgba(242,240,252,.3);letter-spacing:.18em}
+.login-field input:focus{border-color:#e12afb;box-shadow:0 0 0 3px rgba(225,42,251,.28),0 0 22px rgba(225,42,251,.22)}
+.login-eye{position:absolute;right:8px;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:rgba(242,240,252,.55);cursor:pointer}
+.login-eye:hover{background:rgba(255,255,255,.09);color:#fff}
+.login-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:18px;padding:15px 18px;border:0;border-radius:14px;background:linear-gradient(92deg,#e12afb,#fe6e00);color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;box-shadow:0 12px 32px rgba(225,42,251,.35);transition:filter .18s,transform .18s,opacity .18s}
+.login-btn:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
+.login-btn:active:not(:disabled){transform:none}
+.login-btn:disabled{opacity:.65;cursor:wait}
+.login-foot{margin:22px 0 0;font-size:12.5px;color:rgba(242,240,252,.42);text-align:center}
+@media (max-width:480px){
+  .login-screen{padding:28px 16px 22px;align-items:flex-start}
+  .login-logo{width:88px;height:88px;border-radius:22px}
+  .login-title{font-size:44px}
+  .login-card{padding:24px 20px 22px}
+}
+@media (prefers-reduced-motion:reduce){
+  .login-wrap,.login-logo,.login-glow,.login-badge-dot,.login-erro{animation:none}
+}
