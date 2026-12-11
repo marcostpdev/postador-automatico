@@ -5,7 +5,7 @@
      resto passa direto pela rede.
    - Cache versionado + skipWaiting/clients.claim: deploy novo aparece na
      hora, sem prender o usuário numa versão velha. */
-const VERSION = "publix-v1";
+const VERSION = "publix-v2";
 const SHELL_CACHE = VERSION + "-shell";
 const RUNTIME_CACHE = VERSION + "-runtime";
 const OFFLINE_URL = "/offline.html";
