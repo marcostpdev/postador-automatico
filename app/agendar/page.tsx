@@ -7,6 +7,8 @@ import MediaUploader from "@/components/MediaUploader";
 import BatchUploader, { type BatchItem } from "@/components/BatchUploader";
 import EmojiButton, { insertAtCursor } from "@/components/EmojiButton";
 import { parseCsvPosts, type CsvPostItem } from "@/lib/csv";
+import { showToast } from "@/components/Toast";
+import { publishNowToastText, scheduledToastText } from "@/lib/toast";
 import {
   AGENDAR_PREFS_KEY, DEFAULT_PAGE_INTERVAL_SECONDS, namesForSelection,
   parseAgendarPrefs, resolveInitialSelection, serializeAgendarPrefs,
@@ -459,8 +461,10 @@ function SinglePost({
     const r = await api("/api/posts", { method: "POST", body: JSON.stringify(buildPayload(publishNow)) });
     setBusy(false); setBusyMode(null);
     if (r.ok) {
-      if (publishNow) setMsg(publishNowMessage(r));
-      else setMsg({ tipo: "ok", texto: `${r.created.length} post(s) agendado(s)! Veja em Fila de Posts.` });
+      if (publishNow) {
+        const toast = publishNowToastText(r);
+        if (toast) showToast(toast); else setMsg(publishNowMessage(r));
+      } else showToast(scheduledToastText(r.created.length));
       if (keep) {
         try { localStorage.setItem("agendar_keep", JSON.stringify({ keep: true, message, firstComment })); } catch { /* ignore */ }
       } else {
@@ -923,7 +927,7 @@ function BatchTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
     }));
     const r = await api("/api/posts", { method: "POST", body: JSON.stringify({ pageIds: sel, postType, items: payloadItems }) });
     setBusy(false);
-    if (r.ok) setMsg({ tipo: "ok", texto: `${r.created.length} post(s) agendado(s)! Veja em Fila de Posts.` });
+    if (r.ok) showToast(scheduledToastText(r.created.length));
     else setMsg({ tipo: "erro", texto: r.error || "Não foi possível agendar o lote." });
   }
 
@@ -982,7 +986,7 @@ function CsvTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; acco
     }));
     const r = await api("/api/posts", { method: "POST", body: JSON.stringify({ pageIds: sel, postType, items }) });
     setBusy(false);
-    if (r.ok) setMsg({ tipo: "ok", texto: `${r.created.length} post(s) agendado(s)! Veja em Fila de Posts.` });
+    if (r.ok) showToast(scheduledToastText(r.created.length));
     else setMsg({ tipo: "erro", texto: r.error || "Não foi possível importar o CSV." });
   }
   function plusHourIso() { return new Date(Date.now() + 3600000).toISOString(); }
@@ -1085,8 +1089,10 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
     const r = await api("/api/posts", { method: "POST", body: JSON.stringify({ pageIds: sel, postType: "feed", shareIntervalSeconds, publishNow: publishNow || undefined, items }) });
     setBusy(false); setBusyMode(null);
     if (r.ok) {
-      if (publishNow) setMsg(publishNowMessage(r));
-      else setMsg({ tipo: "ok", texto: `${r.created.length} post(s) agendado(s)! Veja em Fila de Posts.` });
+      if (publishNow) {
+        const toast = publishNowToastText(r);
+        if (toast) showToast(toast); else setMsg(publishNowMessage(r));
+      } else showToast(scheduledToastText(r.created.length));
     }
     else setMsg({ tipo: "erro", texto: r.error || "Não foi possível salvar." });
   }
@@ -1184,7 +1190,7 @@ function AgendarInner() {
     const name = prompt("Nome do modelo:");
     if (!name) return;
     const r = await api("/api/templates", { method: "POST", body: JSON.stringify({ name, message, firstComment }) });
-    if (r.ok) { setTplMsg({ tipo: "ok", texto: "Modelo salvo!" }); const d = await api("/api/templates"); setTemplates(d.templates || []); setShowTemplates(true); }
+    if (r.ok) { showToast("✅ Modelo salvo"); setTplMsg(null); const d = await api("/api/templates"); setTemplates(d.templates || []); setShowTemplates(true); }
     else { setTplMsg({ tipo: "erro", texto: r.error || "Não foi possível salvar o modelo." }); setShowTemplates(true); }
   }
 

@@ -7,6 +7,7 @@ import {
   ListVideo, Users, X, type LucideIcon,
 } from "lucide-react";
 import TopBar from "@/components/TopBar";
+import Toast from "@/components/Toast";
 
 // Menu organizado em grupos, com ícones em todos os itens:
 // PRINCIPAL · PUBLICAÇÕES · GERENCIAR · SISTEMA.
@@ -166,6 +167,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         ))}
         <main className="main">{children}</main>
       </div>
+      <Toast />
     </div>
   );
 }
