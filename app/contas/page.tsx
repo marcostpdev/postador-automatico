@@ -75,7 +75,7 @@ export default function Contas() {
   return (
     <div>
       <h1>Contas Conectadas</h1>
-      <p className="sub">Conecte quantos perfis do Facebook quiser — sem limite. Cada perfil entra como uma conta separada, com as Páginas dele. Antes, salve o App ID e a Chave secreta em <a href="/configuracoes">Configurações</a> (passo 1 do <a href="/guia">Guia</a>).</p>
+      <p className="sub">Conecte quantos perfis do Facebook quiser — sem limite. Cada perfil entra como uma conta separada, com as Páginas dele. Antes, salve o App ID e a Chave secreta em <a href="/configuracoes">Configurações</a> (passo 1 do <a href="/configuracoes?aba=guia">Guia</a>).</p>
       {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
       <div className="card">
         <h2>Adicionar conta</h2>

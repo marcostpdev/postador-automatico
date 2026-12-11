@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
-  BookOpen, Bot, CalendarDays, ChartColumn, ChevronRight, Flag, Inbox,
+  Bot, CalendarDays, ChartColumn, ChevronRight, Flag, Inbox,
   LayoutGrid, Link, LogOut, Settings, Smartphone, Send, SquarePen,
   ListVideo, Users, X, type LucideIcon,
 } from "lucide-react";
@@ -41,7 +41,6 @@ const GROUPS: { title: string; links: [string, string, LucideIcon][] }[] = [
   {
     title: "SISTEMA",
     links: [
-      ["/guia", "Guia da API Meta", BookOpen],
       ["/configuracoes", "Configurações", Settings],
     ],
   },

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/components/api";
 import PauseControls from "@/components/PauseControls";
 import ProfilePhotoCard from "@/components/ProfilePhotoCard";
+import GuiaConteudo from "@/components/GuiaConteudo";
 
 export default function Configuracoes() {
   const [appId, setAppId] = useState("");
@@ -21,6 +22,18 @@ export default function Configuracoes() {
   const [showCronSecret, setShowCronSecret] = useState(false);
   const [lastRun, setLastRun] = useState<any>(null);
   const [copyMsg, setCopyMsg] = useState("");
+  // Abas: "geral" (configurações) e "guia" (Guia da API Meta).
+  // A aba inicial vem da URL (?aba=guia), pra links antigos caírem nela.
+  const [aba, setAba] = useState<"geral" | "guia">("geral");
+
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("aba") === "guia") setAba("guia");
+  }, []);
+
+  function trocarAba(nova: "geral" | "guia") {
+    setAba(nova);
+    history.replaceState(null, "", nova === "guia" ? "/configuracoes?aba=guia" : "/configuracoes");
+  }
 
   useEffect(() => {
     api("/api/settings").then((d) => {
@@ -63,19 +76,24 @@ export default function Configuracoes() {
     <div>
       <h1>Configurações</h1>
       <p className="sub">Credenciais do seu app da Meta e preferências do painel.</p>
+      <div className="tabs" role="tablist" aria-label="Seções das Configurações">
+        <button type="button" role="tab" aria-selected={aba === "geral"} className={`tab${aba === "geral" ? " active" : ""}`} onClick={() => trocarAba("geral")}>Geral</button>
+        <button type="button" role="tab" aria-selected={aba === "guia"} className={`tab${aba === "guia" ? " active" : ""}`} onClick={() => trocarAba("guia")}>Guia da API Meta</button>
+      </div>
+      {aba === "guia" ? <GuiaConteudo /> : <>
       {msg && <div className={`alert ${msg.tipo}`}>{msg.texto}</div>}
       <PauseControls />
       <ProfilePhotoCard />
       <div className="card">
         <h2>Passo 1 · App da Meta (API)</h2>
-        <p style={{ color: "var(--muted)" }}>Ao salvar, o painel confere o App ID e a Chave secreta direto na Meta e só salva se estiverem certos. Veja o passo a passo no <a href="/guia">Guia da API Meta</a>.</p>
+        <p style={{ color: "var(--muted)" }}>Ao salvar, o painel confere o App ID e a Chave secreta direto na Meta e só salva se estiverem certos. Veja o passo a passo no <a href="/configuracoes?aba=guia">Guia da API Meta</a>.</p>
         <label>App ID</label>
         <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="Ex.: 123456789012345" />
         <label>Chave secreta (App Secret) {hasSecret && "— já salva; preencha só se for trocar"}</label>
         <input type="password" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} placeholder={hasSecret ? "••••••••••" : "Cole a chave inteira"} />
         <label>ID de configuração do Login para Empresas (config_id) — opcional</label>
         <input value={loginConfigId} onChange={(e) => setLoginConfigId(e.target.value)} placeholder="Ex.: 1234567890123456 (só para apps com Login para Empresas)" />
-        <p className="helptext">Se o seu app usa <b>Login do Facebook para Empresas</b>, o botão “Adicionar conta” só funciona com este ID: crie a configuração no app (Login do Facebook para Empresas → Configurações → Criar configuração, com token de usuário, ativos Páginas e as 4 permissões de Páginas), copie o ID da configuração e cole aqui. Sem ele, o login usa o fluxo clássico. O passo a passo completo está no <a href="/guia">Guia da API Meta</a>, Passo 2.</p>
+        <p className="helptext">Se o seu app usa <b>Login do Facebook para Empresas</b>, o botão “Adicionar conta” só funciona com este ID: crie a configuração no app (Login do Facebook para Empresas → Configurações → Criar configuração, com token de usuário, ativos Páginas e as 4 permissões de Páginas), copie o ID da configuração e cole aqui. Sem ele, o login usa o fluxo clássico. O passo a passo completo está no <a href="/configuracoes?aba=guia">Guia da API Meta</a>, Passo 2.</p>
         <button className="btn" disabled={busy} onClick={saveApi}>{busy ? "Validando na Meta…" : "Salvar e validar"}</button>
       </div>
       <div className="card">
@@ -139,6 +157,7 @@ export default function Configuracoes() {
         <button className="btn sec" onClick={setup}>Criar/verificar tabelas</button>{" "}
         {setupMsg && <span>{setupMsg}</span>}
       </div>
+      </>}
     </div>
   );
 }

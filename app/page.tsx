@@ -172,7 +172,7 @@ export default function Dashboard() {
         )}
       </div>
       {data.pages.length === 0 && (
-        <div className="alert aviso">Você ainda não conectou nenhuma Página. Vá em <a href="/contas">Contas Conectadas</a> e siga o <a href="/guia">Guia da API Meta</a>.</div>
+        <div className="alert aviso">Você ainda não conectou nenhuma Página. Vá em <a href="/contas">Contas Conectadas</a> e siga o <a href="/configuracoes?aba=guia">Guia da API Meta</a>.</div>
       )}
     </div>
   );
