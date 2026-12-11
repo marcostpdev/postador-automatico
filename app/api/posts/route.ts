@@ -5,6 +5,7 @@ import { getSetting } from "@/lib/settings";
 import { nextGridSlot, nextGridSlotZoned, nextSlot } from "@/lib/schedule";
 import { publishPostsNow } from "@/lib/robot";
 import { ensurePostCommentColumns } from "@/lib/ensure-schema";
+import { parsePanelDateTime, pastScheduleError } from "@/lib/datetime";
 import {
   resolveFirstComment, sanitizeCommentDelayMinutes, sanitizeCommentDeleteAfterMinutes,
 } from "@/lib/first-comment";
@@ -39,8 +40,7 @@ function deleteAtFrom(scheduledAt: Date, raw: any): Date | null {
     return new Date(scheduledAt.getTime() + minutes * 60000);
   }
   if (raw.kind === "at") {
-    const d = new Date(raw.at);
-    return isNaN(d.getTime()) ? null : d;
+    return parsePanelDateTime(raw.at);
   }
   return null;
 }
@@ -102,8 +102,8 @@ function secondCommentAtFor(unit: Unit, t: Date, shiftMs = 0): Date | null {
   if (!unit.secondComment) return null;
   if (unit.secondCommentDelayMinutes) return new Date(t.getTime() + unit.secondCommentDelayMinutes * 60000);
   if (unit.secondCommentAt) {
-    const d = new Date(unit.secondCommentAt);
-    return isNaN(d.getTime()) ? null : new Date(d.getTime() + shiftMs);
+    const d = parsePanelDateTime(unit.secondCommentAt);
+    return d ? new Date(d.getTime() + shiftMs) : null;
   }
   return null;
 }
@@ -141,7 +141,19 @@ export async function POST(req: Request) {
   // Horários explícitos (só no modo de post único, valem para todas as páginas).
   let explicitTimes: Date[] | null = null;
   if (!itemsMode && Array.isArray(body.scheduledTimes) && body.scheduledTimes.length) {
-    explicitTimes = body.scheduledTimes.map((t: string) => new Date(t)).filter((d: Date) => !isNaN(d.getTime()));
+    explicitTimes = body.scheduledTimes.map((t: string) => parsePanelDateTime(t)).filter((d: Date | null): d is Date => !!d);
+  }
+
+  // Horário vencido não entra: vale para agendar (único/lote/CSV/
+  // compartilhar). Publicar Agora e grade de horários geram horários a
+  // partir de agora, então ficam fora desta trava. A checagem é antes de
+  // criar qualquer post, para um item vencido não deixar lote pela metade.
+  if (!publishNow && !useGrid) {
+    const chosen: (Date | null)[] = explicitTimes ?? units.map((u) => parsePanelDateTime(u.scheduledAt));
+    for (const d of chosen) {
+      const err = pastScheduleError(d);
+      if (err) return Response.json({ ok: false, error: err }, { status: 400 });
+    }
   }
 
   // Grade global (setting schedule_grid) — reserva quando a página não tem grade própria.
@@ -210,7 +222,7 @@ export async function POST(req: Request) {
       secondComment: unit.secondComment,
       secondCommentAt: secondCommentAtFor(unit, t, shiftMs),
       repeatEveryDays: body.repeatEveryDays ? Number(body.repeatEveryDays) : null,
-      repeatUntil: body.repeatUntil ? new Date(body.repeatUntil) : null,
+      repeatUntil: body.repeatUntil ? parsePanelDateTime(body.repeatUntil) : null,
       deleteAfterRepeat: !!body.deleteAfterRepeat,
     }).returning();
     created.push(row.id);
@@ -238,8 +250,8 @@ export async function POST(req: Request) {
       } else if (useGrid) {
         times = await gridTimesForPage(pageId, gridCount);
       } else if (unit.scheduledAt) {
-        const d = new Date(unit.scheduledAt);
-        times = isNaN(d.getTime()) ? [] : [d];
+        const d = parsePanelDateTime(unit.scheduledAt);
+        times = d ? [d] : [];
       } else {
         times = [];
       }

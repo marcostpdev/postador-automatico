@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { requireApiAuth } from "@/lib/auth";
 import { publishPostsNow } from "@/lib/robot";
+import { parsePanelDateTime, pastScheduleError } from "@/lib/datetime";
 
 // Fila e criação de posts para o app de celular (Fase 1).
 // GET: lista os posts (mais recentes primeiro), com filtro opcional
@@ -64,10 +65,12 @@ export async function POST(req: Request) {
 
   let scheduledAt = new Date();
   if (!publishNow) {
-    const d = new Date(String(body.scheduledAt || ""));
-    if (isNaN(d.getTime())) {
+    const d = parsePanelDateTime(body.scheduledAt);
+    if (!d) {
       return Response.json({ ok: false, error: "Defina o horário do post." }, { status: 400 });
     }
+    const err = pastScheduleError(d);
+    if (err) return Response.json({ ok: false, error: err }, { status: 400 });
     scheduledAt = d;
   }
 

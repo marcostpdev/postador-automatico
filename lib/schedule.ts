@@ -53,9 +53,9 @@ function zonedParts(date: Date, timeZone: string) {
   return parts;
 }
 
-function zonedTimeToUtc(y: number, mo: number, d: number, h: number, mi: number, timeZone: string): Date {
-  let utc = Date.UTC(y, mo - 1, d, h, mi, 0);
-  const target = Date.UTC(y, mo - 1, d, h, mi, 0);
+export function zonedTimeToUtc(y: number, mo: number, d: number, h: number, mi: number, timeZone: string, sec = 0): Date {
+  let utc = Date.UTC(y, mo - 1, d, h, mi, sec);
+  const target = Date.UTC(y, mo - 1, d, h, mi, sec);
   for (let i = 0; i < 3; i++) {
     const p = zonedParts(new Date(utc), timeZone);
     const wallAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second || 0);

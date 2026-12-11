@@ -7,6 +7,8 @@ import MediaUploader from "@/components/MediaUploader";
 import BatchUploader, { type BatchItem } from "@/components/BatchUploader";
 import EmojiButton, { insertAtCursor } from "@/components/EmojiButton";
 import { parseCsvPosts, type CsvPostItem } from "@/lib/csv";
+import { panelInputToIso, parsePanelDateTime, pastScheduleError } from "@/lib/datetime";
+import TimezoneSelect, { usePanelTimeZone } from "@/components/TimezoneSelect";
 import { showToast } from "@/components/Toast";
 import { publishNowToastText, scheduledToastText } from "@/lib/toast";
 import {
@@ -90,11 +92,11 @@ const plusHour = () => toLocalInput(new Date(Date.now() + 3600000));
 const fmtHM = (d: Date) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 type DeleteAfter = { kind: "days"; days: number } | { kind: "at"; at: string } | undefined;
-function buildDeleteAfter(sel: string, exact: string): DeleteAfter {
+function buildDeleteAfter(sel: string, exact: string, timeZone?: string): DeleteAfter {
   if (!sel) return undefined;
   if (sel === "exata") {
     if (!exact) return undefined;
-    return { kind: "at", at: new Date(exact).toISOString() };
+    const iso = panelInputToIso(exact, timeZone); return iso ? { kind: "at", at: iso } : undefined;
   }
   return { kind: "days", days: Number(sel) };
 }
@@ -302,6 +304,7 @@ function SinglePost({
   const [secondComment, setSecondComment] = useState("");
   const [secondDelay, setSecondDelay] = useState(60);
   const [when, setWhen] = useState(initialDate ? `${initialDate}T09:00` : plusHour());
+  const [timeZone, setTimeZone] = usePanelTimeZone();
   const [useGrid, setUseGrid] = useState(false);
   const [gridCount, setGridCount] = useState(1);
   const [pageInterval, setPageInterval] = useState(DEFAULT_PAGE_INTERVAL_SECONDS);
@@ -412,7 +415,7 @@ function SinglePost({
     if (repubOn) {
       // Com PUBLICAR DE NOVO ligado, a exclusão vem das linhas de republicação.
       if (firstDeleteMin !== null) {
-        if (!useGrid && when) deleteAfter = { kind: "at", at: new Date(new Date(when).getTime() + firstDeleteMin * 60000).toISOString() };
+        if (!useGrid && when) deleteAfter = { kind: "at", at: new Date((parsePanelDateTime(when, timeZone)?.getTime() ?? Date.now()) + firstDeleteMin * 60000).toISOString() };
         else deleteAfter = { kind: "days", days: Math.max(1, Math.round(firstDeleteMin / 1440)) };
       }
       if (repubRows.length) {
@@ -426,7 +429,7 @@ function SinglePost({
       // EXCLUIR POST: o select fica sempre visível nas Opções (igual ao
       // print); "Não apagar automaticamente" = valor vazio = sem exclusão.
       if (delMode === "prazo") deleteAfter = { kind: "minutes", minutes: Number(delPrazo) } as any;
-      else if (delMode === "exata" && delExact) deleteAfter = { kind: "at", at: new Date(delExact).toISOString() };
+      else if (delMode === "exata" && delExact) { const iso = panelInputToIso(delExact, timeZone); if (iso) deleteAfter = { kind: "at", at: iso }; }
     }
     return {
       pageIds: sel,
@@ -437,7 +440,7 @@ function SinglePost({
       postType,
       publishNow: publishNow || undefined,
       pageIntervalSeconds: pageInterval,
-      scheduledAt: !publishNow && !useGrid ? (when ? new Date(when).toISOString() : undefined) : undefined,
+      scheduledAt: !publishNow && !useGrid ? (when ? panelInputToIso(when, timeZone) ?? undefined : undefined) : undefined,
       useGrid: !publishNow && useGrid ? true : undefined,
       gridCount: !publishNow && useGrid ? gridCount : undefined,
       firstComment: firstComment || undefined,
@@ -457,6 +460,10 @@ function SinglePost({
   }
 
   async function submit(publishNow: boolean) {
+    if (!publishNow && !useGrid && when) {
+      const err = pastScheduleError(parsePanelDateTime(when, timeZone));
+      if (err) { setMsg({ tipo: "erro", texto: err }); return; }
+    }
     setBusy(true); setBusyMode(publishNow ? "now" : "schedule"); setMsg(null);
     const r = await api("/api/posts", { method: "POST", body: JSON.stringify(buildPayload(publishNow)) });
     setBusy(false); setBusyMode(null);
@@ -749,9 +756,12 @@ function SinglePost({
               <input type="number" min={1} max={30} value={gridCount} onChange={(e) => setGridCount(Math.min(30, Math.max(1, Number(e.target.value) || 1)))} />
             </>
           ) : (
-            <div className="ag-field-icon">
-              <Clock3 size={15} color="#38bdf8" aria-hidden />
-              <input className="schedule-input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <div className="ag-field-icon">
+                <Clock3 size={15} color="#38bdf8" aria-hidden />
+                <input className="schedule-input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+              </div>
+              <TimezoneSelect value={timeZone} onChange={setTimeZone} />
             </div>
           )}
 
@@ -905,6 +915,7 @@ function SinglePost({
 
 // ---------- EM LOTE ----------
 function BatchTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; accounts: any[] }) {
+  const [timeZone, setTimeZone] = usePanelTimeZone();
   const [sel, setSel] = useState<number[]>([]);
   const [postType, setPostType] = useState("feed");
   const [items, setItems] = useState<BatchItem[]>([]);
@@ -918,8 +929,10 @@ function BatchTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
   const ready = items.filter((i) => i.status === "enviado" && i.url);
 
   async function submit() {
+    const err = pastScheduleError(parsePanelDateTime(start, timeZone));
+    if (err) { setMsg({ tipo: "erro", texto: err }); return; }
     setBusy(true); setMsg(null);
-    const base = new Date(start).getTime();
+    const base = parsePanelDateTime(start, timeZone)!.getTime();
     const payloadItems = ready.map((it, i) => ({
       message: it.caption,
       mediaUrls: [it.url!],
@@ -940,7 +953,10 @@ function BatchTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
       <div className="row" style={{ marginTop: 12 }}>
         <div className="col">
           <label>Data e hora do primeiro post</label>
-          <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} style={{ width: "auto" }} />
+            <TimezoneSelect value={timeZone} onChange={setTimeZone} />
+          </div>
         </div>
         <div className="col">
           <label>Intervalo entre posts (minutos)</label>
@@ -961,6 +977,7 @@ function BatchTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
 
 // ---------- VIA CSV ----------
 function CsvTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; accounts: any[] }) {
+  const [timeZone, setTimeZone] = usePanelTimeZone();
   const [sel, setSel] = useState<number[]>([]);
   const [postType, setPostType] = useState("feed");
   const [parsed, setParsed] = useState<{ items: CsvPostItem[]; errors: string[] } | null>(null);
@@ -971,12 +988,16 @@ function CsvTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; acco
   async function onFile(f: File | null) {
     if (!f) return;
     const text = await f.text();
-    setParsed(parseCsvPosts(text));
+    setParsed(parseCsvPosts(text, timeZone));
     setMsg(null);
   }
 
   async function submit() {
     if (!parsed) return;
+    if (parsed.items.some((it) => it.scheduledAt && pastScheduleError(parsePanelDateTime(it.scheduledAt)))) {
+      setMsg({ tipo: "erro", texto: "Esse horário já passou. Escolha um horário a partir de agora." });
+      return;
+    }
     setBusy(true); setMsg(null);
     const items = parsed.items.map((it) => ({
       message: it.message,
@@ -1002,7 +1023,10 @@ function CsvTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; acco
         (detectado pelo cabeçalho). Linhas sem data_hora entram com o horário de daqui a 1 hora.
       </p>
       <input ref={fileRef} type="file" accept=".csv,text/csv" style={{ display: "none" }} onChange={(e) => { void onFile(e.target.files?.[0] || null); e.target.value = ""; }} />
-      <button type="button" className="btn sec" onClick={() => fileRef.current?.click()}>Escolher arquivo CSV</button>
+      <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <button type="button" className="btn sec" onClick={() => fileRef.current?.click()}>Escolher arquivo CSV</button>
+        <TimezoneSelect value={timeZone} onChange={setTimeZone} />
+      </div>
       {parsed && (
         <div style={{ marginTop: 14 }}>
           <p style={{ margin: "0 0 8px" }}>
@@ -1051,6 +1075,7 @@ const newShareLink = (): ShareLink => ({
 });
 
 function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; accounts: any[] }) {
+  const [timeZone, setTimeZone] = usePanelTimeZone();
   const [sel, setSel] = useState<number[]>([]);
   const [intervalSel, setIntervalSel] = useState("custom");
   const [customMin, setCustomMin] = useState(1);
@@ -1068,6 +1093,10 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
   }
 
   async function submit(publishNow: boolean) {
+    if (!publishNow && valid.some((l) => l.when && pastScheduleError(parsePanelDateTime(l.when, timeZone)))) {
+      setMsg({ tipo: "erro", texto: "Esse horário já passou. Escolha um horário a partir de agora." });
+      return;
+    }
     setBusy(true); setBusyMode(publishNow ? "now" : "schedule"); setMsg(null);
     const nowIso = new Date().toISOString();
     const items = valid.map((l) => {
@@ -1081,8 +1110,8 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
         message: l.caption,
         link: l.link.trim(),
         mediaUrls: [],
-        scheduledAt: publishNow ? nowIso : (l.when ? new Date(l.when).toISOString() : nowIso),
-        deleteAfter: buildDeleteAfter(l.delSel, l.delExact),
+        scheduledAt: publishNow ? nowIso : (l.when ? panelInputToIso(l.when, timeZone) ?? nowIso : nowIso),
+        deleteAfter: buildDeleteAfter(l.delSel, l.delExact, timeZone),
         republish,
       };
     });
@@ -1104,7 +1133,9 @@ function ShareTab({ pages, groups, accounts }: { pages: any[]; groups: any[]; ac
       <div className="card agendar-card">
         <h2>Configurações Globais</h2>
         <PagePicker pages={pages} groups={groups} accounts={accounts} value={sel} onChange={setSel} />
-        <label className="ag-label ag-label-icon"><Timer size={14} color="#2dd4bf" aria-hidden /> INTERVALO ENTRE PÁGINAS</label>
+        <label className="ag-label">FUSO HORÁRIO</label>
+        <TimezoneSelect value={timeZone} onChange={setTimeZone} />
+        <label className="ag-label ag-label-icon" style={{ marginTop: 12 }}><Timer size={14} color="#2dd4bf" aria-hidden /> INTERVALO ENTRE PÁGINAS</label>
         <IntervalChips value={shareIntervalSeconds} onChange={(sec) => { setIntervalSel("custom"); setCustomMin(Math.floor(sec / 60)); setCustomSec(sec % 60); }} />
       </div>
       {links.map((l, i) => (

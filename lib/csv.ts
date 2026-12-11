@@ -1,3 +1,5 @@
+import { parsePanelDateTime, PANEL_TIME_ZONE } from "./datetime";
+
 // Parser puro do CSV de importação de posts (aba "Via CSV").
 // Formato: cabeçalho `legenda,link,midia,data_hora` — separador vírgula
 // ou ponto-e-vírgula (detectado pelo cabeçalho). data_hora aceita
@@ -35,20 +37,15 @@ function splitCsvLine(line: string, sep: string): string[] {
   return out.map((s) => s.trim());
 }
 
-// "2026-01-31 19:00" (local) ou ISO → ISO string; null se inválida.
-export function parseCsvDate(raw: string): string | null {
-  const s = raw.trim();
-  if (!s) return null;
-  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
-  if (m) {
-    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
-    return isNaN(d.getTime()) ? null : d.toISOString();
-  }
-  const d = new Date(s);
-  return isNaN(d.getTime()) ? null : d.toISOString();
+// "2026-01-31 19:00" (no fuso escolhido, padrão Brasília) ou ISO → ISO
+// string; null se inválida.
+export function parseCsvDate(raw: string, timeZone: string = PANEL_TIME_ZONE): string | null {
+  if (!raw.trim()) return null;
+  const d = parsePanelDateTime(raw, timeZone);
+  return d ? d.toISOString() : null;
 }
 
-export function parseCsvPosts(text: string): CsvParseResult {
+export function parseCsvPosts(text: string, timeZone: string = PANEL_TIME_ZONE): CsvParseResult {
   const errors: string[] = [];
   const items: CsvPostItem[] = [];
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim().length > 0);
@@ -81,7 +78,7 @@ export function parseCsvPosts(text: string): CsvParseResult {
     }
     let scheduledAt: string | undefined;
     if (dataHora) {
-      const parsed = parseCsvDate(dataHora);
+      const parsed = parseCsvDate(dataHora, timeZone);
       if (!parsed) {
         errors.push(`Linha ${lineNo}: data_hora inválida ("${dataHora}"). Use AAAA-MM-DD HH:MM ou ISO.`);
         continue;
