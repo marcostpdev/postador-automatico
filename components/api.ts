@@ -9,5 +9,7 @@ export async function api(path: string, opts: RequestInit = {}) {
   }
   return data;
 }
+// A fila (e o painel) mostra sempre em horário de Brasília, mesmo se o
+// aparelho estiver em outro fuso.
 export const fmtDate = (d: string | Date | null | undefined) =>
-  d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—";
+  d ? new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }) : "—";
