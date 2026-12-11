@@ -15,6 +15,10 @@ export const accounts = pgTable("accounts", {
   fbPictureUrl: text("fb_picture_url"),
   userToken: text("user_token"),
   longToken: text("long_token"),
+  // Expiração do acesso do perfil (token de longa duração, ~60 dias).
+  // tokenNeverExpires = a Meta respondeu expires_at=0 (não expira).
+  tokenExpiresAt: timestamp("token_expires_at"),
+  tokenNeverExpires: boolean("token_never_expires").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

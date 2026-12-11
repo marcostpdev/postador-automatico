@@ -119,13 +119,42 @@ export class MetaClient {
 
   // Troca o token curto do usuário por um de longa duração (~60 dias).
   async exchangeLongLivedToken(appId: string, appSecret: string, shortToken: string) {
+    const { token } = await this.exchangeLongLivedTokenWithExpiry(appId, appSecret, shortToken);
+    return token;
+  }
+
+  // Igual, mas devolvendo também quando o acesso expira (expires_in da
+  // resposta). Sem expires_in, expiresAt vem null (desconhecido).
+  async exchangeLongLivedTokenWithExpiry(appId: string, appSecret: string, shortToken: string) {
     const data = await this.request("/oauth/access_token", {
       grant_type: "fb_exchange_token",
       client_id: appId,
       client_secret: appSecret,
       fb_exchange_token: shortToken,
     });
-    return data.access_token as string;
+    const expiresIn = Number(data.expires_in);
+    return {
+      token: data.access_token as string,
+      expiresAt: Number.isFinite(expiresIn) && expiresIn > 0
+        ? new Date(Date.now() + expiresIn * 1000)
+        : null,
+    };
+  }
+
+  // Consulta a expiração de um token já guardado (debug_token, com o
+  // app token). expires_at=0 na Meta = não expira (ex.: usuário do
+  // sistema). Nunca devolve o token nem o secret.
+  async debugTokenExpiry(appId: string, appSecret: string, token: string) {
+    const data = await this.request("/debug_token", {
+      input_token: token,
+      access_token: `${appId}|${appSecret}`,
+    });
+    const expiresAt = Number(data?.data?.expires_at);
+    if (expiresAt === 0) return { expiresAt: null, neverExpires: true };
+    if (Number.isFinite(expiresAt) && expiresAt > 0) {
+      return { expiresAt: new Date(expiresAt * 1000), neverExpires: false };
+    }
+    return { expiresAt: null, neverExpires: false };
   }
 
   async me(token: string) {

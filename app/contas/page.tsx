@@ -120,6 +120,18 @@ export default function Contas() {
                   <br />
                   <span className="badge publicado">Facebook — Conectado ✓</span>{" "}
                   <span className="sub" style={{ margin: 0 }}>{dela.length} Página(s)</span>
+                  {(a.tokenNeverExpires || a.tokenExpiresAt) && (
+                    <>
+                      <br />
+                      <span className="sub" style={{ margin: 0, color: a.tokenExpiryStatus === "expirado" ? "#dc2626" : a.tokenExpiryStatus === "aviso" ? "#d97706" : undefined, fontWeight: a.tokenExpiryStatus === "expirado" || a.tokenExpiryStatus === "aviso" ? 700 : undefined }}>
+                        {a.tokenNeverExpires
+                          ? "Acesso sem data de expiração"
+                          : a.tokenExpiryStatus === "expirado"
+                            ? `Acesso expirado em ${new Date(a.tokenExpiresAt).toLocaleDateString("pt-BR")} — conecte o perfil de novo`
+                            : `Acesso válido até ${new Date(a.tokenExpiresAt).toLocaleDateString("pt-BR")} (${a.tokenDaysLeft} ${a.tokenDaysLeft === 1 ? "dia restante" : "dias restantes"})`}
+                      </span>
+                    </>
+                  )}
                 </span>
               </span>
               <span className="row">

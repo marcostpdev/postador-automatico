@@ -59,6 +59,14 @@ a{color:var(--accent)}
 .paused-banner{background:rgba(245,158,11,.16);color:#b45309;border-bottom:1px solid #f59e0b;padding:9px 26px;font-size:14px;font-weight:600}
 .paused-banner a{color:inherit;text-decoration:underline}
 [data-theme="dark"] .paused-banner{color:#fbbf24}
+/* Faixa de aviso de expiração do acesso do perfil: âmbar a 7 dias ou
+   menos do vencimento, vermelha quando já expirou. */
+.token-banner{padding:9px 26px;font-size:14px;font-weight:600;border-bottom:1px solid}
+.token-banner a{color:inherit;text-decoration:underline}
+.token-banner.warning{background:rgba(245,158,11,.16);color:#b45309;border-bottom-color:#f59e0b}
+.token-banner.expired{background:rgba(220,38,38,.14);color:#b91c1c;border-bottom-color:#dc2626}
+[data-theme="dark"] .token-banner.warning{color:#fbbf24}
+[data-theme="dark"] .token-banner.expired{color:#fca5a5}
 .topbtn{display:inline-flex;align-items:center;gap:7px;border-radius:9px;padding:8px 14px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;border:1px solid transparent}
 .topbtn.install{background:#efeeff;color:#625fff;border-color:#ddd6fe}
 .topbtn.install:hover{background:#e3e1ff}
@@ -625,6 +633,7 @@ button,input,select,textarea{touch-action:manipulation}
 @media(max-width:820px){
   .main{padding:14px var(--ag-gutter,14px) 22px}
   .paused-banner{padding:8px 14px;font-size:13.5px;line-height:1.45}
+  .token-banner{padding:8px 14px;font-size:13.5px;line-height:1.45}
   .topbar{padding:8px 12px}
 }
 .ag-head{margin-bottom:10px;flex-wrap:nowrap}

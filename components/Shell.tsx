@@ -51,6 +51,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [pubPaused, setPubPaused] = useState(false);
+  const [tokenAlerts, setTokenAlerts] = useState<{ name: string; status: string; daysLeft: number | null }[]>([]);
   const [profilePhoto, setProfilePhoto] = useState("");
 
   // Gaveta mobile: fecha ao trocar de página, no Esc e trava a rolagem do fundo.
@@ -88,6 +89,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     fetch("/api/settings").then((r) => r.json()).then((d) => {
       setPubPaused(!!d.publicationsPaused);
       setProfilePhoto(typeof d.profilePhotoUrl === "string" ? d.profilePhotoUrl : "");
+    }).catch(() => {});
+    // Aviso de expiração do acesso dos perfis (7 dias ou menos / expirado).
+    fetch("/api/accounts/expiry").then((r) => r.json()).then((d) => {
+      const alerts = (d.accounts || []).filter((a: any) => a.status === "aviso" || a.status === "expirado");
+      setTokenAlerts(alerts);
     }).catch(() => {});
   }, [bare, path]);
 
@@ -150,6 +156,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <a href="/fila">Gerenciar na Fila de Posts</a>
           </div>
         )}
+        {tokenAlerts.map((a, i) => (
+          <div key={i} className={`token-banner ${a.status === "expirado" ? "expired" : "warning"}`} role="alert">
+            {a.status === "expirado"
+              ? <>⚠️ O acesso do perfil <strong>{a.name}</strong> já expirou — conecte de novo para continuar publicando.{" "}</>
+              : <>⚠️ O acesso do perfil <strong>{a.name}</strong> expira em {a.daysLeft} {a.daysLeft === 1 ? "dia" : "dias"} — conecte de novo antes de vencer.{" "}</>}
+            <a href="/contas">Reconectar em Contas Conectadas</a>
+          </div>
+        ))}
         <main className="main">{children}</main>
       </div>
     </div>

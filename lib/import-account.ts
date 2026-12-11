@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "./db";
 import { getMetaCredentials } from "./settings";
 import { MetaClient } from "./meta";
+import { ensurePostCommentColumns } from "./ensure-schema";
 
 // Importação de conta + Páginas a partir de um token de usuário, usada por
 // DOIS caminhos: a importação manual colando o token (Contas Conectadas) e
@@ -34,6 +35,9 @@ export async function importAccountWithToken(opts: {
   const meta = opts.meta || new MetaClient();
   const warnings: string[] = [];
   let tokenToUse = opts.userToken;
+  let tokenExpiresAt: Date | null = null;
+  let tokenNeverExpires = false;
+  await ensurePostCommentColumns();
 
   // Tenta trocar por token de longa duração (~60 dias); se a troca falhar,
   // usa o token recebido mesmo assim e avisa (lição da correção do Space:
@@ -42,7 +46,9 @@ export async function importAccountWithToken(opts: {
   const { appId, appSecret } = await getMetaCredentials();
   if (appId && appSecret) {
     try {
-      tokenToUse = await meta.exchangeLongLivedToken(appId, appSecret, opts.userToken);
+      const exchanged = await meta.exchangeLongLivedTokenWithExpiry(appId, appSecret, opts.userToken);
+      tokenToUse = exchanged.token;
+      tokenExpiresAt = exchanged.expiresAt;
     } catch (e: any) {
       warnings.push(
         `Não foi possível trocar pelo token de longa duração (${e.message}). Importei com o token recebido — ele pode expirar em poucas horas.`
@@ -50,6 +56,16 @@ export async function importAccountWithToken(opts: {
     }
   } else {
     warnings.push("App ID/Secret não salvos: importei com o token recebido, sem troca por longa duração.");
+  }
+
+  // Sem expires_in na troca (ou troca recusada): pergunta a expiração do
+  // token que vai ficar guardado, pra alimentar o aviso dos ~60 dias.
+  if (!tokenExpiresAt && appId && appSecret) {
+    try {
+      const dbg = await meta.debugTokenExpiry(appId, appSecret, tokenToUse);
+      tokenExpiresAt = dbg.expiresAt;
+      tokenNeverExpires = dbg.neverExpires;
+    } catch { /* sem data: o backfill preguiçoso tenta depois */ }
   }
 
   const me = await meta.me(tokenToUse).catch(() => null);
@@ -81,6 +97,8 @@ export async function importAccountWithToken(opts: {
         name,
         userToken: opts.userToken,
         longToken: tokenToUse,
+        tokenExpiresAt,
+        tokenNeverExpires,
         ...(pictureUrl ? { fbPictureUrl: pictureUrl } : {}),
       })
       .where(eq(schema.accounts.id, accountId));
@@ -93,6 +111,8 @@ export async function importAccountWithToken(opts: {
         fbPictureUrl: pictureUrl,
         userToken: opts.userToken,
         longToken: tokenToUse,
+        tokenExpiresAt,
+        tokenNeverExpires,
       })
       .returning();
     accountId = account.id;

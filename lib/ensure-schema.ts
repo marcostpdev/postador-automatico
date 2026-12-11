@@ -16,6 +16,9 @@ const STATEMENTS = [
   "ALTER TABLE posts ADD COLUMN IF NOT EXISTS first_comment_deleted_at timestamp",
   "CREATE INDEX IF NOT EXISTS posts_status_first_comment_idx ON posts (status, first_comment_at)",
   "CREATE INDEX IF NOT EXISTS posts_first_comment_delete_idx ON posts (first_comment_delete_at)",
+  // Expiração do acesso de cada conta (aviso dos ~60 dias).
+  "ALTER TABLE accounts ADD COLUMN IF NOT EXISTS token_expires_at timestamp",
+  "ALTER TABLE accounts ADD COLUMN IF NOT EXISTS token_never_expires boolean NOT NULL DEFAULT false",
 ];
 
 let pending: Promise<void> | null = null;
