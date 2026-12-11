@@ -40,12 +40,6 @@ export default function Guia() {
           <li>Adicione as permissões: <span className="mono">pages_show_list, pages_read_engagement, pages_manage_posts, pages_manage_engagement</span> (e <span className="mono">pages_messaging</span> se for usar mensagens).</li>
           <li>Copie o token, cole em <a href="/contas">Contas Conectadas</a> → <strong>Importar Páginas da conta (com token)</strong> e clique em importar — o painel troca o token por um de longa duração (~60 dias) automaticamente.</li>
         </ol></div>
-      <div className="card"><h2>Observações honestas</h2>
-        <ul>
-          <li>Enquanto o app estiver em <strong>modo de desenvolvimento</strong>, ele só funciona para você e pessoas com função no app — o que basta para uso pessoal. Para valer para qualquer conta, o app precisa passar pela revisão da Meta.</li>
-          <li>O token de longa duração dura ~60 dias; quando expirar, conecte o perfil de novo pelo botão (ou gere um token novo e importe) — as Páginas e a fila não se perdem.</li>
-          <li>Posts de Story e Reels têm limitações próprias da API da Meta; o painel publica no melhor esforço e registra o erro na Fila quando a Meta recusa.</li>
-        </ul></div>
     </div>
   );
 }

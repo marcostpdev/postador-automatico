@@ -81,6 +81,7 @@ export default function Contas() {
         <h2>Adicionar conta</h2>
         <p>Entre com um perfil do Facebook e aceite as permissões: as Páginas daquele perfil são importadas automaticamente, sem colar token. Dá para conectar vários perfis — o seu perfil principal pode ficar parado enquanto outro perfil publica.</p>
         <a className="btn" href="/api/accounts/oauth/start">{accounts.length ? "Adicionar outra conta com Facebook" : "Adicionar conta com Facebook"}</a>
+        <p style={{ color: "var(--muted)", fontSize: 13, margin: "12px 0 0" }}>O acesso de cada perfil dura cerca de 60 dias. Quando expirar, é só conectar o perfil de novo pelo botão acima — as Páginas e a fila não se perdem.</p>
       </div>
       <div className="card">
         <h2>Importar Páginas da conta (com token)</h2>
