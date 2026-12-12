@@ -176,3 +176,22 @@ describe("API de agendar/reagendar", () => {
     expect(publishPostsNowMock).toHaveBeenCalledTimes(1);
   });
 });
+
+// Regressão 2026-12-11 20:58: digitou 21:15 para reagendar e o lote
+// continuou 14:15 (Falha). Nenhum fuso do seletor transforma 21:15 em
+// 14:15; o que acontecia era o fuso lembrado no navegador ler 21:15 em
+// outro fuso, cair como vencido e o reagendamento não aplicar.
+describe("reagendar 21:15 em Brasília", () => {
+  it("21:15 digitado grava e mostra 21:15 em Brasília", () => {
+    const iso = panelInputToIso("2026-12-11T21:15")!;
+    expect(iso).toBe("2026-12-12T00:15:00.000Z");
+    expect(toPanelInputValue(iso)).toBe("2026-12-11T21:15");
+    expect(parsePanelDateTime(iso)!.toISOString()).toBe(iso);
+  });
+
+  it("21:15 lido em fuso a leste cairia vencido às 20:58 de Brasília", () => {
+    const now = new Date("2026-12-11T23:58:00.000Z"); // 20:58 em SP
+    expect(pastScheduleError(parsePanelDateTime("2026-12-11T21:15"), now)).toBeNull();
+    expect(pastScheduleError(parsePanelDateTime("2026-12-11T21:15", "Europe/Madrid"), now)).toBe(PAST_SCHEDULE_ERROR);
+  });
+});

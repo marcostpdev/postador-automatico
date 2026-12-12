@@ -4,8 +4,9 @@ import { api, fmtDate } from "@/components/api";
 import FacebookIcon from "@/components/FacebookIcon";
 import PauseControls from "@/components/PauseControls";
 import { facebookPostUrl } from "@/lib/text";
-import { panelInputToIso, panelTimeZoneLabel, parsePanelDateTime, pastScheduleError, toPanelInputValue } from "@/lib/datetime";
+import { panelInputToIso, parsePanelDateTime, pastScheduleError, toPanelInputValue } from "@/lib/datetime";
 import TimezoneSelect, { storedPanelTimeZone, usePanelTimeZone } from "@/components/TimezoneSelect";
+import { showToast } from "@/components/Toast";
 
 type Lote = { key: string; posts: any[]; first: any };
 
@@ -80,7 +81,7 @@ export default function Fila() {
     const targets = selectedPosts.filter(p => p.status === "agendado" || p.status === "falha");
     if (!targets.length) { alert("Selecione lotes com posts agendados ou com falha."); return; }
     const tz = storedPanelTimeZone();
-    const nova = prompt(`Nova data e hora (AAAA-MM-DDTHH:MM) — fuso: ${panelTimeZoneLabel(tz)}. A fila mostra em Brasília:`, toPanelInputValue(targets[0].scheduledAt, tz));
+    const nova = prompt("Nova data e hora (AAAA-MM-DDTHH:MM) — horário de Brasília:", toPanelInputValue(targets[0].scheduledAt, tz));
     if (!nova) return;
     const iso = panelInputToIso(nova, tz);
     if (!iso) { alert("Horário inválido. Confira a data e a hora."); return; }
@@ -88,6 +89,7 @@ export default function Fila() {
     if (err) { alert(err); return; }
     const r = await api("/api/posts/bulk-edit", { method: "POST", body: JSON.stringify({ ids: targets.map(p => p.id), scheduledAt: iso }) });
     if (!r.ok) { alert(r.error || "Não foi possível reagendar."); return; }
+    showToast(`✅ Reagendado para ${fmtDate(iso)} (Brasília)`);
     setSelLotes([]); load();
   }
   async function runRobot() {
@@ -118,6 +120,18 @@ export default function Fila() {
     }
     const r = await api("/api/posts/bulk-edit", { method: "POST", body: JSON.stringify(body) });
     if (!r.ok) { alert(r.error || "Não foi possível salvar o lote."); return; }
+    if (body.scheduledAt) showToast(`✅ Reagendado para ${fmtDate(body.scheduledAt)} (Brasília)`);
+    setModal(null); load();
+  }
+
+  async function publishLoteNow() {
+    if (!modal) return;
+    if (!confirm("Publicar este lote agora? A primeira página sai na hora e as demais pelo intervalo entre páginas.")) return;
+    const r = await api("/api/posts/publish-now", { method: "POST", body: JSON.stringify({ ids: modal.posts.map(p => p.id) }) });
+    if (!r.ok) { alert(r.error || "Não foi possível publicar agora."); return; }
+    if (r.paused) { alert("Publicações pausadas no painel: nada foi publicado."); return; }
+    if (r.failed) { alert(`Publicar agora: ${r.published} publicado(s), ${r.failed} falha(s). Veja o erro na fila.`); }
+    else showToast(`✅ Publicado agora${r.scheduledLater ? ` · ${r.scheduledLater} pelo intervalo` : ""}`);
     setModal(null); load();
   }
 
@@ -261,7 +275,7 @@ export default function Fila() {
                 }} />
               </div>
               <p style={{ color: "var(--muted)", fontSize: 12, margin: "4px 0 8px" }}>A fila mostra sempre em horário de Brasília.</p>
-              <div className="row"><button className="btn" onClick={saveLoteEdit}>Salvar lote</button><button className="btn sec" onClick={() => setEditing(false)}>Voltar</button></div>
+              <div className="row"><button className="btn" onClick={saveLoteEdit}>Salvar lote</button><button className="btn" style={{ background: "#16a34a" }} onClick={publishLoteNow}>⚡ Publicar agora</button><button className="btn sec" onClick={() => setEditing(false)}>Voltar</button></div>
             </>}
             <h3 style={{ marginTop: 18 }}>PÁGINAS ({modalFresh.posts.length})</h3>
             <table><thead><tr><th>Nome</th><th>Realizado em</th><th>Status / mensagem</th><th>Ações</th></tr></thead>
@@ -271,7 +285,7 @@ export default function Fila() {
                   <td><span className={`badge ${p.status}`}>{statusLabel(p.status)}</span>{p.error && <div style={{ color: "var(--erro)", fontSize: 12 }}>{p.error}</div>}</td>
                   <td className="row">
                     {p.status === "publicado" && facebookPostUrl(p.fbPostId) && <a className="btn small sec" href={facebookPostUrl(p.fbPostId)!} target="_blank" rel="noreferrer">Ver no Facebook</a>}
-                    <button className="btn small sec" onClick={async () => { const tz = storedPanelTimeZone(); const nova = prompt(`Novo horário (AAAA-MM-DDTHH:MM) — fuso: ${panelTimeZoneLabel(tz)}. A fila mostra em Brasília:`, toPanelInputValue(p.scheduledAt, tz)); if (!nova) return; const iso = panelInputToIso(nova, tz); if (!iso) { alert("Horário inválido. Confira a data e a hora."); return; } const err = pastScheduleError(parsePanelDateTime(nova, tz)); if (err) { alert(err); return; } const r = await api(`/api/posts/${p.id}`, { method: "PATCH", body: JSON.stringify({ scheduledAt: iso }) }); if (!r.ok) { alert(r.error || "Não foi possível reagendar."); return; } load(); }}>Editar esta página</button>
+                    <button className="btn small sec" onClick={async () => { const tz = storedPanelTimeZone(); const nova = prompt("Novo horário (AAAA-MM-DDTHH:MM) — horário de Brasília:", toPanelInputValue(p.scheduledAt, tz)); if (!nova) return; const iso = panelInputToIso(nova, tz); if (!iso) { alert("Horário inválido. Confira a data e a hora."); return; } const err = pastScheduleError(parsePanelDateTime(nova, tz)); if (err) { alert(err); return; } const r = await api(`/api/posts/${p.id}`, { method: "PATCH", body: JSON.stringify({ scheduledAt: iso }) }); if (!r.ok) { alert(r.error || "Não foi possível reagendar."); return; } showToast(`✅ Reagendado para ${fmtDate(iso)} (Brasília)`); load(); }}>Editar esta página</button>
                     <button className="btn small danger" onClick={async () => { if (confirm("Remover este post?")) { await api(`/api/posts/${p.id}`, { method: "DELETE" }); load(); } }}>Remover</button>
                   </td>
                 </tr>
